@@ -2,10 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
-
+Route::livewire('/', 'pages::⚡dashboard')->name('dashboard');
 Route::livewire('/categories', 'pages::⚡manage-categories')->name('categories');
 Route::livewire('/products', 'pages::⚡manage-products')->name('products');
 Route::livewire('/stock', 'pages::⚡manage-stock')->name('stock');
