@@ -1,0 +1,183 @@
+<?php
+
+use Livewire\Component;
+use Livewire\Attributes\Layout;
+use Livewire\WithPagination;
+use App\Services\CategoryService;
+use App\Models\Category;
+
+new #[Layout('layouts.app')] class extends Component {
+    use WithPagination;
+
+    // Form State
+    public $name = '';
+    public $description = '';
+    public $editingCategoryId = null;
+
+    // Modal State
+    public $showModal = false;
+    public $confirmingDeletionId = null;
+
+    protected function rules()
+    {
+        return [
+            'name' => 'required|string|max:255|unique:categories,name' . ($this->editingCategoryId ? ',' . $this->editingCategoryId : ''),
+            'description' => 'nullable|string',
+        ];
+    }
+
+    public function openModal()
+    {
+        $this->resetValidation();
+        $this->reset(['name', 'description', 'editingCategoryId']);
+        $this->showModal = true;
+    }
+
+    public function edit($id)
+    {
+        $this->resetValidation();
+        $category = Category::findOrFail($id);
+        $this->editingCategoryId = $id;
+        $this->name = $category->name;
+        $this->description = $category->description;
+        $this->showModal = true;
+    }
+
+    public function save(CategoryService $service)
+    {
+        $this->validate();
+
+        if ($this->editingCategoryId) {
+            $category = Category::findOrFail($this->editingCategoryId);
+            $service->update($category, [
+                'name' => $this->name,
+                'description' => $this->description,
+            ]);
+            session()->flash('message', 'Category updated successfully.');
+        } else {
+            $service->create([
+                'name' => $this->name,
+                'description' => $this->description,
+            ]);
+            session()->flash('message', 'Category created successfully.');
+        }
+
+        $this->showModal = false;
+        $this->reset(['name', 'description', 'editingCategoryId']);
+    }
+
+    public function confirmDelete($id)
+    {
+        $this->confirmingDeletionId = $id;
+    }
+
+    public function delete(CategoryService $service)
+    {
+        try {
+            $category = Category::findOrFail($this->confirmingDeletionId);
+            $service->delete($category);
+            session()->flash('message', 'Category deleted successfully.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            session()->flash('error', $e->validator->errors()->first('delete'));
+        }
+
+        $this->confirmingDeletionId = null;
+    }
+
+    public function render(CategoryService $service)
+    {
+        return $this->view([
+            'categories' => $service->getPaginated(),
+        ]);
+    }
+};
+?>
+
+<div>
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-semibold text-gray-900">Categories</h2>
+        <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">
+            Add Category
+        </button>
+    </div>
+
+    @if (session()->has('message'))
+        <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
+    @endif
+    @if (session()->has('error'))
+        <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
+    @endif
+
+    <!-- Table -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Created</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                @forelse ($categories as $category)
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ $category->name }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $category->description ?? 'N/A' }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $category->created_at->format('M d, Y') }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button wire:click="edit({{ $category->id }})" class="text-indigo-600 hover:text-indigo-900 mr-3">Edit</button>
+                            <button wire:click="confirmDelete({{ $category->id }})" class="text-red-600 hover:text-red-900">Delete</button>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">No categories found.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+        <div class="px-6 py-4 border-t border-gray-200">
+            {{ $categories->links() }}
+        </div>
+    </div>
+
+    <!-- Create/Edit Modal -->
+    @if($showModal)
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-6 w-full max-w-md">
+                <h3 class="text-lg font-medium mb-4">{{ $editingCategoryId ? 'Edit Category' : 'Create Category' }}</h3>
+                
+                <form wire:submit="save" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Name</label>
+                        <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Description (Optional)</label>
+                        <textarea wire:model="description" rows="3" class="mt-1 block w-full rounded-md border-gray-300 text-sm"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-3 mt-6">
+                        <button type="button" wire:click="$set('showModal', false)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
+                        <button type="submit" class="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <!-- Delete Confirmation Modal -->
+    @if($confirmingDeletionId)
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
+                <h3 class="text-lg font-medium mb-2">Delete Category?</h3>
+                <p class="text-sm text-gray-500 mb-6">Are you sure you want to delete this category? This action cannot be undone.</p>
+                <div class="flex justify-center space-x-3">
+                    <button wire:click="$set('confirmingDeletionId', null)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
+                    <button wire:click="delete" class="px-4 py-2 text-sm text-white bg-red-600 rounded-md hover:bg-red-700">Delete</button>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>

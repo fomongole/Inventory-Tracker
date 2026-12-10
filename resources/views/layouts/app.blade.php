@@ -15,23 +15,23 @@
             <span class="text-xl font-bold text-indigo-600">Inventory App</span>
         </div>
         <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-            <!-- PRD Page: Dashboard -->
+            <!-- Dashboard -->
             <a href="/" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('/') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Dashboard
             </a>
-            <!-- PRD Page: Categories -->
+            <!-- Categories -->
             <a href="/categories" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('categories') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Categories
             </a>
-            <!-- PRD Page: Products -->
+            <!-- Products -->
             <a href="/products" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('products') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Products
             </a>
-            <!-- PRD Page: Stock Management -->
+            <!-- Stock Management -->
             <a href="/stock" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('stock') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Stock Management
             </a>
-            <!-- PRD Page: Stock History -->
+            <!-- Stock History -->
             <a href="/history" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('history') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Stock History
             </a>
