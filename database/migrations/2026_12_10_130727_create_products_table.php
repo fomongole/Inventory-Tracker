@@ -21,7 +21,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->decimal('cost_price', 12, 2);
             $table->decimal('selling_price', 12, 2);
-            $table->integer('quantity');
+            $table->integer('quantity')->default(0);
             $table->integer('low_stock_threshold');
             $table->timestamps();
         });
