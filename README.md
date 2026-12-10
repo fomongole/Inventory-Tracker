@@ -1,32 +1,283 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
-
 # Simple Inventory Tracker
 
-A clean, lightweight, and responsive web application built to help businesses track products, categories, and stock movements without relying on messy spreadsheets.
+A clean, lightweight inventory management application for tracking **products**, **categories**, and **stock movements** — without spreadsheets.
+
+Simple Inventory Tracker gives small teams a single place to manage their catalogue, record stock coming in and going out, and see exactly what is running low. Every stock change is written to an immutable history log, so the current quantity on a product is always backed by a record of how it got there.
+
+---
 
 ## Tech Stack
-- **Framework:** Laravel 13
-- **Frontend:** Livewire 4, Blade, Tailwind CSS
-- **Database:** MySQL
-- **Testing:** Pest PHP
+
+| Layer | Technology |
+| --- | --- |
+| Language | PHP 8.3+ |
+| Framework | Laravel 13 |
+| UI Components | Livewire 4 |
+| Templating | Blade |
+| Styling | Tailwind CSS 4 |
+| Build Tool | Vite 8 |
+| Database | SQLite (default) or MySQL |
+| Testing | Pest PHP 4 |
+
+The application is database-agnostic through Laravel's database layer. SQLite is the default local database, MySQL is supported for development and production, and the test suite runs against an in-memory SQLite database for speed and isolation.
+
+---
 
 ## Architecture Highlights
-This project strictly follows **Clean Architecture** and **Separation of Concerns**. 
-- **Service Layer:** All business logic (validation rules, DB transactions) is kept out of the UI and contained within `app/Services/`.
-- **Livewire Components:** Serve as thin "Controllers", handling only UI state and delegating logic to the Services.
-- **Enums:** Used for strict type-safety for stock movement types (`in`, `out`).
-- **Database Integrity:** Uses `DB::transaction` to ensure stock quantities and history logs are updated atomically. Prevents negative stock via strict validation.
+
+The goal of the architecture is simple: **UI code should describe the screen, and services should own the rules.** Livewire components stay thin, and the business logic lives in plain, testable PHP classes under `app/Services/`.
+
+### Service Layer
+
+All inventory rules are implemented in dedicated service classes rather than inside Livewire components:
+
+- `DashboardService` — aggregates statistics and low-stock products.
+- `CategoryService` — category CRUD and the deletion guard.
+- `ProductService` — product CRUD, search/filtering, and quantity rules.
+- `StockMovementService` — recording stock movements and reading history.
+
+Livewire components resolve these services through method injection and delegate to them:
+
+```php
+public function save(ProductService $service)
+{
+    $this->validate();
+
+    $service->create([...]);
+
+    session()->flash('message', 'Product created successfully.');
+}
+```
+
+This separation means the same business rules are used by the web UI, the tests, and any future CLI command or API — there is only one implementation to maintain.
+
+### Database Transactions
+
+Recording a stock movement performs two writes that must succeed or fail together:
+
+1. Update `products.quantity`.
+2. Insert a row into `stock_movements`.
+
+`StockMovementService::recordMovement()` wraps both writes in `DB::transaction()`. If the history insert fails, the quantity update is rolled back, so the product quantity and the movement log can never drift apart.
+
+The same method enforces the most important inventory rule: **stock can never go negative.** Before writing anything, an outgoing movement is compared with the available quantity:
+
+```php
+if ($type === StockMovementType::OUT && $quantity > $previousQuantity) {
+    throw ValidationException::withMessages([
+        'quantity' => "Cannot remove {$quantity} items. Only {$previousQuantity} available in stock.",
+    ]);
+}
+```
+
+Because the check and the writes happen inside the transaction, an invalid movement leaves the database untouched and surfaces a friendly validation error in the UI.
+
+### PHP Enums for Movement Types
+
+Stock movement types are modelled with a native PHP backed enum, `App\Enums\StockMovementType`:
+
+```php
+enum StockMovementType: string
+{
+    case IN = 'in';
+    case OUT = 'out';
+}
+```
+
+The enum is cast on the `StockMovement` model, so `$movement->type` is always a `StockMovementType` instance rather than a loose string. This gives strict comparisons (`$type === StockMovementType::IN`), IDE autocompletion, and a single source of truth for the valid values (`in`, `out`) used by validation, the service, the seeder, and the views.
+
+### Integrity at the Database Level
+
+Application rules are reinforced by the schema:
+
+- `categories.name` is unique.
+- `products.sku` is unique.
+- `products.category_id` uses `restrictOnDelete()`, so a category with products cannot be deleted even outside the application.
+- `stock_movements.product_id` uses `cascadeOnDelete()`, so a deleted product's history is removed with it.
+
+---
 
 ## Core Features
-- **Dashboard:** Displays total products, categories, and total stock. Visually highlights products running low on stock.
-- **Category Management:** Full CRUD. Prevents deletion if a category has active products.
-- **Product Management:** Full CRUD with unique SKU enforcement. Live search and category filtering. Initial product quantity is locked to `0` to enforce proper stock intake.
-- **Stock Management:** Record "Stock In" (receiving) and "Stock Out" (removal).
-- **Stock History:** Immutable log of every stock movement, featuring a side-by-side view of `previous_quantity` and `new_quantity`.
+
+### Dashboard
+
+- Total products, total categories, and total stock units at a glance.
+- A low-stock alert count and a table of every product whose `quantity` is less than or equal to its `low_stock_threshold`.
+- Low-stock products are ordered by quantity so the most urgent items appear first.
+
+### Categories
+
+- Full create, read, update, and delete.
+- Category names are required, unique, and limited to 255 characters.
+- Optional description.
+- **Deletion guard:** a category that still has products attached cannot be deleted. The service throws a validation error, and the database `restrictOnDelete()` constraint provides a second line of defence.
+
+### Products
+
+- Full create, read, update, and delete.
+- Required unique SKU, category, cost price, selling price, and low-stock threshold.
+- Live search by product name or SKU, plus filtering by category.
+- Paginated listing (10 per page) with low-stock highlighting.
+- **Initial quantity is locked to `0`.** Stock must be received through Stock Management, which guarantees that every unit has a movement record.
+- Quantity cannot be edited through the product form; `ProductService` explicitly strips it from update data.
+
+### Stock Management
+
+- Record **Stock In** (receiving) and **Stock Out** (removal) movements.
+- Each movement captures the product, type, positive quantity, and an optional note.
+- Outgoing movements larger than the available quantity are rejected before any data is written.
+- Successful movements update the product quantity and create a history entry in the same transaction.
+
+### Stock History
+
+- An append-only, immutable log of every stock movement.
+- Each entry stores the movement type, quantity changed, `previous_quantity`, `new_quantity`, note, and timestamp.
+- The model sets `UPDATED_AT = null`, and the table has no `updated_at` column — history entries are never modified.
+- Search by product name or SKU and filter by movement type, with pagination.
+- Stock levels are shown side by side (`previous → new`) for easy auditing.
+
+---
 
 ## Local Installation
 
+### Requirements
+
+- PHP 8.3 or newer with the usual Laravel extensions
+- Composer
+- Node.js and npm
+- SQLite (bundled with PHP) or MySQL
+
+### Steps
+
 1. **Clone the repository:**
+
    ```bash
-   git clone https://github.com/fomongole/Inventory-Tracker
-   cd inventory-tracker
+   git clone https://github.com/fomongole/Inventory-Tracker.git
+   cd Inventory-Tracker
+   ```
+
+2. **Install PHP and JavaScript dependencies:**
+
+   ```bash
+   composer install
+   npm install
+   ```
+
+3. **Create the environment file and application key:**
+
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+4. **Configure the database in `.env`:**
+
+   **Option A — SQLite (default, no database server required):**
+
+   `.env.example` is already configured for SQLite. Create the database file if it does not exist:
+
+   ```bash
+   touch database/database.sqlite
+   ```
+
+   The relevant `.env` values are:
+
+   ```dotenv
+   DB_CONNECTION=sqlite
+   ```
+
+   Laravel uses `database/database.sqlite` by default, so no host, port, username, or password is needed.
+
+   **Option B — MySQL:**
+
+   Create a MySQL database (for example, `inventory_db`), then update the connection settings:
+
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=inventory_db
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+
+   Both options work with the same migrations and seeders.
+
+5. **Run migrations and seed demo data:**
+
+   ```bash
+   php artisan migrate:fresh --seed
+   ```
+
+   This creates the `categories`, `products`, and `stock_movements` tables and seeds demo data: two categories, a laptop and a pen product, and stock-in/stock-out movements (including a deliberately low-stock item so the dashboard alert is visible).
+
+6. **Start the Vite development server** in one terminal:
+
+   ```bash
+   npm run dev
+   ```
+
+7. **Start the Laravel development server** in another terminal:
+
+   ```bash
+   php artisan serve
+   ```
+
+   Open [http://localhost:8000](http://localhost:8000) to use the application.
+
+---
+
+## Testing
+
+The project uses [Pest PHP](https://pestphp.com/). Run the entire suite with:
+
+```bash
+php artisan test
+```
+
+Tests use the `RefreshDatabase` trait and an in-memory SQLite database configured in `phpunit.xml`, so they run quickly and do not touch your development data.
+
+The feature suite in `tests/Feature/InventoryTest.php` covers the critical business rules:
+
+- **Negative stock prevention** — an outgoing movement larger than the available quantity throws a `ValidationException` and leaves stock unchanged.
+- **Category deletion guard** — deleting a category that still has products throws a `ValidationException`.
+- **Initial quantity rule** — products created through `ProductService` always start at quantity `0`.
+- **Stock-in correctness** — a valid incoming movement increases the product quantity and writes exactly one history record.
+
+These are the rules most likely to cause real inventory problems, which is why they are tested at the service level rather than only through the UI.
+
+---
+
+## Project Structure
+
+```
+app/
+├── Enums/StockMovementType.php      # in / out movement types
+├── Models/                          # Category, Product, StockMovement
+└── Services/                        # Business logic and transactions
+    ├── CategoryService.php
+    ├── DashboardService.php
+    ├── ProductService.php
+    └── StockMovementService.php
+
+database/
+├── migrations/                      # categories, products, stock_movements
+└── seeders/DatabaseSeeder.php       # demo categories, products and movements
+
+resources/views/
+├── layouts/app.blade.php            # sidebar layout
+└── pages/                           # Livewire 4 single-file components
+    ├── ⚡dashboard.blade.php
+    ├── ⚡manage-categories.blade.php
+    ├── ⚡manage-products.blade.php
+    ├── ⚡manage-stock.blade.php
+    └── ⚡stock-history.blade.php
+
+tests/Feature/InventoryTest.php      # business-rule coverage
+```
+
+---
+
+## License
+
+This project is open-source software licensed under the [MIT License](https://opensource.org/licenses/MIT).
