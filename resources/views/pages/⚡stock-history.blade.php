@@ -29,10 +29,10 @@ new #[Layout('layouts.app')] class extends Component {
     <!-- Search & Filter -->
     <div class="flex flex-col sm:flex-row gap-4 mb-4">
         <div class="flex-1">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by product name or SKU..." class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by product name or SKU..." class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
         </div>
         <div class="w-full sm:w-48">
-            <select wire:model.live="filterType" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <select wire:model.live="filterType" class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                 <option value="">All Movements</option>
                 <option value="in">Stock In</option>
                 <option value="out">Stock Out</option>
@@ -41,7 +41,7 @@ new #[Layout('layouts.app')] class extends Component {
     </div>
 
     <!-- Table -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>

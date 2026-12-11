@@ -78,7 +78,7 @@ new #[Layout('layouts.app')] class extends Component {
         <form wire:submit="save" class="space-y-4">
             <div>
                 <label class="block text-sm font-medium text-gray-700">Product</label>
-                <select wire:model="product_id" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <select wire:model="product_id" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="">Select Product...</option>
                     @foreach($products as $product)
                         <option value="{{ $product->id }}">{{ $product->name }} (SKU: {{ $product->sku }}) - Current: {{ $product->quantity }}</option>
@@ -90,7 +90,7 @@ new #[Layout('layouts.app')] class extends Component {
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Movement Type</label>
-                    <select wire:model="type" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <select wire:model="type" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="in">Stock In (Receive)</option>
                         <option value="out">Stock Out (Remove)</option>
                     </select>
@@ -98,14 +98,14 @@ new #[Layout('layouts.app')] class extends Component {
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Quantity</label>
-                    <input type="number" wire:model="quantity" min="1" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <input type="number" wire:model="quantity" min="1" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     @error('quantity') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                 </div>
             </div>
 
             <div>
                 <label class="block text-sm font-medium text-gray-700">Note (Optional)</label>
-                <textarea wire:model="note" rows="3" class="mt-1 block w-full rounded-md border-gray-300 text-sm" placeholder="e.g., Received new shipment, damaged goods, etc."></textarea>
+                <textarea wire:model="note" rows="3" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="e.g., Received new shipment, damaged goods, etc."></textarea>
                 @error('note') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
             </div>
 

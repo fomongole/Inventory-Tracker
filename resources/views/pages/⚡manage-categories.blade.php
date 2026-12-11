@@ -103,9 +103,10 @@ new #[Layout('layouts.app')] class extends Component {
 ?>
 
 <div>
-    <div class="flex justify-between items-center mb-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row justify-between sm:items-center mb-6 gap-4">
         <h2 class="text-2xl font-semibold text-gray-900">Categories</h2>
-        <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">
+        <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium w-full sm:w-auto">
             Add Category
         </button>
     </div>
@@ -118,7 +119,7 @@ new #[Layout('layouts.app')] class extends Component {
     @endif
 
     <!-- Table -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>
@@ -153,19 +154,19 @@ new #[Layout('layouts.app')] class extends Component {
 
     <!-- Create/Edit Modal -->
     @if($showModal)
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div class="bg-white rounded-lg p-6 w-full max-w-md">
                 <h3 class="text-lg font-medium mb-4">{{ $editingCategoryId ? 'Edit Category' : 'Create Category' }}</h3>
                 
                 <form wire:submit="save" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Name</label>
-                        <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Description (Optional)</label>
-                        <textarea wire:model="description" rows="3" class="mt-1 block w-full rounded-md border-gray-300 text-sm"></textarea>
+                        <textarea wire:model="description" rows="3" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
                     </div>
                     <div class="flex justify-end space-x-3 mt-6">
                         <button type="button" wire:click="$set('showModal', false)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
@@ -178,7 +179,7 @@ new #[Layout('layouts.app')] class extends Component {
 
     <!-- Delete Confirmation Modal -->
     @if($confirmingDeletionId)
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
                 <h3 class="text-lg font-medium mb-2">Delete Category?</h3>
                 <p class="text-sm text-gray-500 mb-6">Are you sure you want to delete this category? This action cannot be undone.</p>

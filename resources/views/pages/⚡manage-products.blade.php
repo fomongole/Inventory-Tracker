@@ -146,9 +146,10 @@ new #[Layout('layouts.app')] class extends Component {
 ?>
 
 <div>
-    <div class="flex justify-between items-center mb-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row justify-between sm:items-center mb-6 gap-4">
         <h2 class="text-2xl font-semibold text-gray-900">Products</h2>
-        <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">
+        <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium w-full sm:w-auto">
             Add Product
         </button>
     </div>
@@ -160,10 +161,10 @@ new #[Layout('layouts.app')] class extends Component {
     <!-- Search & Filter -->
     <div class="flex flex-col sm:flex-row gap-4 mb-4">
         <div class="flex-1">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by name or SKU..." class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by name or SKU..." class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
         </div>
         <div class="w-full sm:w-64">
-            <select wire:model.live="filterCategory" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <select wire:model.live="filterCategory" class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                 <option value="">All Categories</option>
                 @foreach($categories as $category)
                     <option value="{{ $category->id }}">{{ $category->name }}</option>
@@ -173,7 +174,7 @@ new #[Layout('layouts.app')] class extends Component {
     </div>
 
     <!-- Table -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>
@@ -227,27 +228,27 @@ new #[Layout('layouts.app')] class extends Component {
 
     <!-- Create/Edit Modal -->
     @if($showModal)
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div class="bg-white rounded-lg p-6 w-full max-w-lg">
                 <h3 class="text-lg font-medium mb-4">{{ $editingProductId ? 'Edit Product' : 'Create Product' }}</h3>
                 
                 <form wire:submit="save" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Name</label>
-                            <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                            <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700">SKU</label>
-                            <input type="text" wire:model="sku" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                            <input type="text" wire:model="sku" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('sku') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Category</label>
-                        <select wire:model="category_id" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <select wire:model="category_id" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             <option value="">Select Category...</option>
                             @foreach($categories as $category)
                                 <option value="{{ $category->id }}">{{ $category->name }}</option>
@@ -258,23 +259,23 @@ new #[Layout('layouts.app')] class extends Component {
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Description (Optional)</label>
-                        <textarea wire:model="description" rows="2" class="mt-1 block w-full rounded-md border-gray-300 text-sm"></textarea>
+                        <textarea wire:model="description" rows="2" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Cost Price</label>
-                            <input type="number" step="0.01" wire:model="cost_price" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                            <input type="number" step="0.01" wire:model="cost_price" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('cost_price') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Selling Price</label>
-                            <input type="number" step="0.01" wire:model="selling_price" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                            <input type="number" step="0.01" wire:model="selling_price" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('selling_price') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Low Stock Alert</label>
-                            <input type="number" wire:model="low_stock_threshold" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                            <input type="number" wire:model="low_stock_threshold" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('low_stock_threshold') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                     </div>
@@ -290,7 +291,7 @@ new #[Layout('layouts.app')] class extends Component {
 
     <!-- Delete Confirmation Modal -->
     @if($confirmingDeletionId)
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
                 <h3 class="text-lg font-medium mb-2">Delete Product?</h3>
                 <p class="text-sm text-gray-500 mb-6">Are you sure you want to delete this product? All stock history for this product will also be lost.</p>
