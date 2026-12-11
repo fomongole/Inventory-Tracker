@@ -19,7 +19,7 @@ return new class extends Migration
             $table->integer('previous_quantity');
             $table->integer('new_quantity');
             $table->text('note')->nullable();
-            // PRD only specifies created_at. No updated_at because history is immutable.
+            // only specifies created_at. No updated_at because history is immutable.
             $table->timestamp('created_at')->nullable();
         });
     }
