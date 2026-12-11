@@ -16,10 +16,10 @@ Simple Inventory Tracker gives small teams a single place to manage their catalo
 | Templating | Blade |
 | Styling | Tailwind CSS 4 |
 | Build Tool | Vite 8 |
-| Database | SQLite (default) or MySQL |
+| Database | MySQL |
 | Testing | Pest PHP 4 |
 
-The application is database-agnostic through Laravel's database layer. SQLite is the default local database, MySQL is supported for development and production, and the test suite runs against an in-memory SQLite database for speed and isolation.
+The application uses MySQL through Laravel's database layer. The test suite runs against an in-memory SQLite database for speed and isolation, while all normal development and production operations use MySQL.
 
 ---
 
@@ -145,7 +145,8 @@ Application rules are reinforced by the schema:
 - PHP 8.3 or newer with the usual Laravel extensions
 - Composer
 - Node.js and npm
-- SQLite (bundled with PHP) or MySQL
+- MySQL
+- PDO MySQL PHP extension
 
 ### Steps
 
@@ -172,24 +173,6 @@ Application rules are reinforced by the schema:
 
 4. **Configure the database in `.env`:**
 
-   **Option A — SQLite (default, no database server required):**
-
-   `.env.example` is already configured for SQLite. Create the database file if it does not exist:
-
-   ```bash
-   touch database/database.sqlite
-   ```
-
-   The relevant `.env` values are:
-
-   ```dotenv
-   DB_CONNECTION=sqlite
-   ```
-
-   Laravel uses `database/database.sqlite` by default, so no host, port, username, or password is needed.
-
-   **Option B — MySQL:**
-
    Create a MySQL database (for example, `inventory_db`), then update the connection settings:
 
    ```dotenv
@@ -200,8 +183,6 @@ Application rules are reinforced by the schema:
    DB_USERNAME=root
    DB_PASSWORD=
    ```
-
-   Both options work with the same migrations and seeders.
 
 5. **Run migrations and seed demo data:**
 
