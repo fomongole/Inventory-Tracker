@@ -5,6 +5,7 @@ use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 use App\Services\CategoryService;
 use App\Models\Category;
+use Illuminate\Validation\Rule;
 
 new #[Layout('layouts.app')] class extends Component {
     use WithPagination;
@@ -21,8 +22,16 @@ new #[Layout('layouts.app')] class extends Component {
     protected function rules()
     {
         return [
-            'name' => 'required|string|max:255|unique:categories,name' . ($this->editingCategoryId ? ',' . $this->editingCategoryId : ''),
-            'description' => 'nullable|string',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('categories', 'name')->ignore($this->editingCategoryId),
+            ],
+            'description' => [
+                'nullable',
+                'string',
+            ],
         ];
     }
 

@@ -5,6 +5,7 @@ use Livewire\Attributes\Layout;
 use App\Services\StockMovementService;
 use App\Models\Product;
 use App\Enums\StockMovementType;
+use Illuminate\Validation\Rule;
 
 new #[Layout('layouts.app')] class extends Component {
     
@@ -13,12 +14,29 @@ new #[Layout('layouts.app')] class extends Component {
     public $quantity = '';
     public $note = '';
 
-    protected $rules = [
-        'product_id' => 'required|exists:products,id',
-        'type' => 'required|string|in:in,out',
-        'quantity' => 'required|integer|min:1',
-        'note' => 'nullable|string|max:255',
-    ];
+    protected function rules()
+    {
+        return [
+            'product_id' => [
+                'required',
+                'exists:products,id',
+            ],
+            'type' => [
+                'required',
+                Rule::enum(StockMovementType::class),
+            ],
+            'quantity' => [
+                'required',
+                'integer',
+                'min:1',
+            ],
+            'note' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+        ];
+    }
 
     public function save(StockMovementService $service)
     {

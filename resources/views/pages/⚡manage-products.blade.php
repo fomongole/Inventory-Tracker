@@ -6,6 +6,7 @@ use Livewire\WithPagination;
 use App\Services\ProductService;
 use App\Models\Product;
 use App\Models\Category;
+use Illuminate\Validation\Rule;
 
 new #[Layout('layouts.app')] class extends Component {
     use WithPagination;
@@ -35,13 +36,40 @@ new #[Layout('layouts.app')] class extends Component {
     protected function rules()
     {
         return [
-            'name' => 'required|string|max:255',
-            'sku' => 'required|string|max:255|unique:products,sku' . ($this->editingProductId ? ',' . $this->editingProductId : ''),
-            'category_id' => 'required|exists:categories,id',
-            'description' => 'nullable|string',
-            'cost_price' => 'required|numeric|min:0',
-            'selling_price' => 'required|numeric|min:0',
-            'low_stock_threshold' => 'required|integer|min:0',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+            'sku' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('products', 'sku')->ignore($this->editingProductId),
+            ],
+            'category_id' => [
+                'required',
+                'exists:categories,id',
+            ],
+            'description' => [
+                'nullable',
+                'string',
+            ],
+            'cost_price' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
+            'selling_price' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
+            'low_stock_threshold' => [
+                'required',
+                'integer',
+                'min:0',
+            ],
         ];
     }
 
