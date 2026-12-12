@@ -6,6 +6,7 @@ use App\Enums\StockMovementType;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Services\StockMovementService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -89,6 +90,86 @@ class DatabaseSeeder extends Seeder
                 'new_quantity' => 40,
                 'note' => 'Issued to sales team',
             ]);
+        }
+
+        $productTypesByCategory = [
+            $laptops->id => [
+                'ThinkPad Laptop',
+                'MacBook Air',
+                'Chromebook',
+                'Ultrabook',
+                'Gaming Laptop',
+                'Business Laptop',
+                '2-in-1 Laptop',
+                'Workstation Laptop',
+            ],
+            $computers->id => [
+                'Desktop Computer',
+                'Computer Monitor',
+                'Mechanical Keyboard',
+                'Wireless Mouse',
+                'Webcam',
+                'USB-C Dock',
+                'External SSD',
+                'Network Adapter',
+            ],
+            $stationery->id => [
+                'Ballpoint Pen Pack',
+                'A4 Notebook',
+                'Printer Paper Ream',
+                'Highlighter Set',
+                'Sticky Notes Pack',
+                'Ring Binder',
+                'Pencil Set',
+                'Whiteboard Marker Pack',
+            ],
+        ];
+        $categoryIds = array_keys($productTypesByCategory);
+        $stockMovementService = app(StockMovementService::class);
+        $faker = fake();
+
+        foreach (range(1, 100) as $index) {
+            $categoryId = $categoryIds[($index - 1) % count($categoryIds)];
+            $productTypes = $productTypesByCategory[$categoryId];
+            $productType = $productTypes[
+                intdiv($index - 1, count($categoryIds)) % count($productTypes)
+            ];
+            $costPrice = $faker->randomFloat(2, 5, 500);
+            $sellingPrice = round($costPrice * $faker->randomFloat(2, 1.1, 1.8), 2);
+
+            $product = Product::withTrashed()->firstOrCreate(
+                ['sku' => sprintf('DEMO-%04d', $index)],
+                [
+                    'category_id' => $categoryId,
+                    'name' => sprintf('%s %03d', $productType, $index),
+                    'description' => $faker->sentence(),
+                    'cost_price' => $costPrice,
+                    'selling_price' => $sellingPrice,
+                    'quantity' => 0,
+                    'low_stock_threshold' => $faker->numberBetween(5, 30),
+                ]
+            );
+
+            if (! $product->wasRecentlyCreated) {
+                continue;
+            }
+
+            $receivedQuantity = $faker->numberBetween(20, 120);
+            $stockMovementService->recordMovement($product, [
+                'type' => StockMovementType::IN->value,
+                'quantity' => $receivedQuantity,
+                'note' => 'Demo opening stock',
+            ]);
+
+            $issuedQuantity = $faker->numberBetween(0, $receivedQuantity);
+
+            if ($issuedQuantity > 0) {
+                $stockMovementService->recordMovement($product, [
+                    'type' => StockMovementType::OUT->value,
+                    'quantity' => $issuedQuantity,
+                    'note' => 'Demo stock issued',
+                ]);
+            }
         }
     }
 }
