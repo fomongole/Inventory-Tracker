@@ -40,7 +40,7 @@ class Category extends Model
             $category = $category->parent;
         }
 
-        return implode(' > ', array_reverse($names));
+        return implode(' › ', array_reverse($names));
     }
 
     public function descendantIds(): array

@@ -61,16 +61,16 @@ describe('Category Management', function () {
 
         Livewire::test('pages::⚡manage-categories')
             ->call('openModal')
-            ->assertSee('Electronics > Computers')
+            ->assertSee('Electronics › Computers')
             ->set('name', 'Laptops')
             ->set('parent_id', (string) $computers->id)
             ->call('save')
-            ->assertSee('Electronics > Computers > Laptops');
+            ->assertSee('Electronics › Computers › Laptops');
 
         $laptops = Category::where('name', 'Laptops')->firstOrFail();
 
         expect($laptops->parent_id)->toBe($computers->id)
-            ->and($laptops->full_path)->toBe('Electronics > Computers > Laptops')
+            ->and($laptops->full_path)->toBe('Electronics › Computers › Laptops')
             ->and($electronics->descendantIds())->toContain($computers->id, $laptops->id);
     });
 
@@ -83,12 +83,12 @@ describe('Category Management', function () {
             ->set('name', 'Accessories')
             ->set('parent_id', (string) $electronics->id)
             ->call('save')
-            ->assertSee('Electronics > Accessories')
+            ->assertSee('Electronics › Accessories')
             ->call('openModal')
             ->set('name', 'Accessories')
             ->set('parent_id', (string) $stationery->id)
             ->call('save')
-            ->assertSee('Stationery > Accessories');
+            ->assertSee('Stationery › Accessories');
 
         $component->call('openModal')
             ->set('name', 'Accessories')
@@ -281,7 +281,7 @@ describe('Product Management', function () {
 
         Livewire::test('pages::⚡manage-products')
             ->call('openModal')
-            ->assertSee('Electronics > Computers > Laptops')
+            ->assertSee('Electronics › Computers › Laptops')
             ->set('name', 'Laptop')
             ->set('sku', 'NESTED-LAPTOP-1')
             ->set('category_id', (string) $laptops->id)
@@ -289,10 +289,10 @@ describe('Product Management', function () {
             ->set('selling_price', '150')
             ->set('low_stock_threshold', 5)
             ->call('save')
-            ->assertSee('Electronics > Computers > Laptops');
+            ->assertSee('Electronics › Computers › Laptops');
 
         Livewire::test('pages::⚡dashboard')
-            ->assertSee('Electronics > Computers > Laptops');
+            ->assertSee('Electronics › Computers › Laptops');
 
         Product::create([
             'category_id' => $computers->id,
@@ -317,7 +317,7 @@ describe('Product Management', function () {
             ->set('filterCategory', (string) $electronics->id)
             ->assertSee('SKU: NESTED-LAPTOP-1')
             ->assertSee('SKU: NESTED-DESKTOP-1')
-            ->assertSee('Electronics > Computers > Laptops')
+            ->assertSee('Electronics › Computers › Laptops')
             ->assertDontSee('SKU: OTHER-CATEGORY-1');
     });
 
@@ -326,7 +326,7 @@ describe('Product Management', function () {
         $computers = $electronics->children()->create(['name' => 'Computers']);
         $laptops = $computers->children()->create(['name' => 'Laptops']);
         $gamingLaptops = $laptops->children()->create(['name' => 'Gaming Laptops']);
-        $expectedPath = 'Electronics > Computers > Laptops > Gaming Laptops';
+        $expectedPath = 'Electronics › Computers › Laptops › Gaming Laptops';
 
         $createProduct = function (Category $category, string $sku): Product {
             return Product::create([
