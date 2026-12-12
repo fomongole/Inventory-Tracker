@@ -81,12 +81,12 @@ new #[Layout('layouts.app')] class extends Component {
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
                 @forelse ($lowStockProducts as $product)
-                    <tr>
+                    <tr wire:key="low-stock-product-{{ $product->id }}">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $product->name }}</div>
                             <div class="text-sm text-gray-500">{{ $product->sku }}</div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $product->category->name }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $product->category->full_path }}</td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
                                 {{ $product->quantity }}

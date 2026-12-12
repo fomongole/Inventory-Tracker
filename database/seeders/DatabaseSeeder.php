@@ -14,11 +14,19 @@ class DatabaseSeeder extends Seeder
     {
         // 1. Create Categories
         $electronics = Category::updateOrCreate(
-            ['name' => 'Electronics'],
+            ['name' => 'Electronics', 'parent_id' => null],
             ['description' => 'Gadgets and devices']
         );
+        $computers = Category::updateOrCreate(
+            ['name' => 'Computers', 'parent_id' => $electronics->id],
+            ['description' => 'Desktop and portable computers']
+        );
+        $laptops = Category::updateOrCreate(
+            ['name' => 'Laptops', 'parent_id' => $computers->id],
+            ['description' => 'Portable computers']
+        );
         $stationery = Category::updateOrCreate(
-            ['name' => 'Stationery'],
+            ['name' => 'Stationery', 'parent_id' => null],
             ['description' => 'Office and school supplies']
         );
 
@@ -26,7 +34,7 @@ class DatabaseSeeder extends Seeder
         $laptop = Product::updateOrCreate(
             ['sku' => 'LAP-001'],
             [
-                'category_id' => $electronics->id,
+                'category_id' => $laptops->id,
                 'name' => 'Lenovo ThinkPad',
                 'description' => '14 inch business laptop',
                 'cost_price' => 500.00,

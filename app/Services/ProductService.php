@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,12 @@ class ProductService
                 });
             })
             ->when($categoryId, function ($query, $categoryId) {
-                $query->where('category_id', $categoryId);
+                $category = Category::find($categoryId);
+                $categoryIds = $category
+                    ? [$category->getKey(), ...$category->descendantIds()]
+                    : [$categoryId];
+
+                $query->whereIn('category_id', $categoryIds);
             })
             ->latest()
             ->paginate(10);

@@ -260,7 +260,7 @@ new #[Layout('layouts.app')] class extends Component {
                 <select wire:model.live="filterCategory" class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                     <option value="">All Categories</option>
                     @foreach($categories as $category)
-                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                        <option wire:key="filter-category-{{ $category->id }}" value="{{ $category->id }}">{{ $category->full_path }}</option>
                     @endforeach
                 </select>
             </div>
@@ -281,13 +281,13 @@ new #[Layout('layouts.app')] class extends Component {
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
                 @forelse ($products as $product)
-                    <tr>
+                    <tr wire:key="product-{{ $product->id }}">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $product->name }}</div>
                             <div class="text-sm text-gray-500">SKU: {{ $product->sku }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {{ $product->category->name }}
+                            {{ $product->category->full_path }}
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             ${{ number_format($product->selling_price, 2) }}
@@ -352,7 +352,7 @@ new #[Layout('layouts.app')] class extends Component {
                         <select wire:model="category_id" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             <option value="">Select Category...</option>
                             @foreach($categories as $category)
-                                <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                <option wire:key="product-category-{{ $category->id }}" value="{{ $category->id }}">{{ $category->full_path }}</option>
                             @endforeach
                         </select>
                         @error('category_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror

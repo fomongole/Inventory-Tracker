@@ -90,7 +90,7 @@ The enum is cast on the `StockMovement` model, so `$movement->type` is always a 
 
 Application rules are reinforced by the schema:
 
-- `categories.name` is unique.
+- Category names are unique within the same parent category.
 - `products.sku` is unique.
 - `products.category_id` uses `restrictOnDelete()`, so a category with products cannot be deleted even outside the application.
 - `stock_movements.product_id` uses `cascadeOnDelete()`, so a deleted product's history is removed with it.
@@ -108,15 +108,16 @@ Application rules are reinforced by the schema:
 ### Categories
 
 - Full create, read, update, and delete.
-- Category names are required, unique, and limited to 255 characters.
+- Categories can be nested to any depth, and category names are unique within the same parent.
+- The category table and product pages display each category's full path.
 - Optional description.
-- **Deletion guard:** a category that still has products attached cannot be deleted. The service throws a validation error, and the database `restrictOnDelete()` constraint provides a second line of defence.
+- **Deletion guard:** a category tree cannot be deleted while any category in it contains active or recycled products. Empty category trees are deleted together.
 
 ### Products
 
 - Full create, read, update, and delete.
 - Required unique SKU, category, cost price, selling price, and low-stock threshold.
-- Live search by product name or SKU, plus filtering by category.
+- Live search by product name or SKU, plus filtering by category and all of its sub-categories.
 - Paginated listing (10 per page) with low-stock highlighting.
 - **Initial quantity is locked to `0`.** Stock must be received through Stock Management, which guarantees that every unit has a movement record.
 - Quantity cannot be edited through the product form; `ProductService` explicitly strips it from update data.
@@ -226,7 +227,9 @@ Tests use the `RefreshDatabase` trait and an in-memory SQLite database configure
 The feature suite in `tests/Feature/InventoryTest.php` covers the critical business rules:
 
 - **Negative stock prevention** — an outgoing movement larger than the available quantity throws a `ValidationException` and leaves stock unchanged.
-- **Category deletion guard** — deleting a category that still has products throws a `ValidationException`.
+- **Category hierarchy** — nested paths render, names are unique within each parent, and self/descendant parenting is rejected.
+- **Category deletion guard** — deleting a category tree is blocked by active or recycled products anywhere in the branch.
+- **Descendant filtering** — filtering by a parent category includes products assigned to any sub-category.
 - **Initial quantity rule** — products created through `ProductService` always start at quantity `0`.
 - **Stock-in correctness** — a valid incoming movement increases the product quantity and writes exactly one history record.
 

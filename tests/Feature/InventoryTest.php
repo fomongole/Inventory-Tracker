@@ -7,6 +7,7 @@ use App\Models\StockMovement;
 use App\Services\CategoryService;
 use App\Services\ProductService;
 use App\Services\StockMovementService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -48,6 +49,143 @@ describe('Category Management', function () {
         expect(fn () => app(CategoryService::class)->delete($category))
             ->toThrow(ValidationException::class);
         expect(Category::find($category->id))->not->toBeNull();
+    });
+
+    it('creates nested categories and displays their full path', function () {
+        $electronics = Category::create(['name' => 'Electronics']);
+        $computers = Category::create([
+            'name' => 'Computers',
+            'parent_id' => $electronics->id,
+        ]);
+
+        Livewire::test('pages::⚡manage-categories')
+            ->call('openModal')
+            ->assertSee('Electronics > Computers')
+            ->set('name', 'Laptops')
+            ->set('parent_id', (string) $computers->id)
+            ->call('save')
+            ->assertSee('Electronics > Computers > Laptops');
+
+        $laptops = Category::where('name', 'Laptops')->firstOrFail();
+
+        expect($laptops->parent_id)->toBe($computers->id)
+            ->and($laptops->full_path)->toBe('Electronics > Computers > Laptops')
+            ->and($electronics->descendantIds())->toContain($computers->id, $laptops->id);
+    });
+
+    it('scopes category name uniqueness to the parent category', function () {
+        $electronics = Category::create(['name' => 'Electronics']);
+        $stationery = Category::create(['name' => 'Stationery']);
+
+        $component = Livewire::test('pages::⚡manage-categories')
+            ->call('openModal')
+            ->set('name', 'Accessories')
+            ->set('parent_id', (string) $electronics->id)
+            ->call('save')
+            ->assertSee('Electronics > Accessories')
+            ->call('openModal')
+            ->set('name', 'Accessories')
+            ->set('parent_id', (string) $stationery->id)
+            ->call('save')
+            ->assertSee('Stationery > Accessories');
+
+        $component->call('openModal')
+            ->set('name', 'Accessories')
+            ->set('parent_id', (string) $electronics->id)
+            ->call('save')
+            ->assertHasErrors(['name' => 'unique']);
+
+        $component->call('openModal')
+            ->set('name', 'Electronics')
+            ->call('save')
+            ->assertHasErrors(['name' => 'unique']);
+
+        expect(fn () => Category::create([
+            'name' => 'Accessories',
+            'parent_id' => $electronics->id,
+        ]))->toThrow(QueryException::class);
+
+        expect(fn () => Category::create(['name' => 'Electronics']))
+            ->toThrow(QueryException::class);
+    });
+
+    it('prevents assigning a category to itself or one of its descendants', function () {
+        $category = Category::create(['name' => 'Electronics']);
+        $child = $category->children()->create(['name' => 'Computers']);
+        $grandchild = $child->children()->create(['name' => 'Laptops']);
+
+        $component = Livewire::test('pages::⚡manage-categories')
+            ->call('edit', $category->id)
+            ->set('parent_id', (string) $category->id)
+            ->call('save')
+            ->assertHasErrors(['parent_id' => 'not_in'])
+            ->assertSee('A category cannot be its own parent');
+
+        $component->set('parent_id', (string) $grandchild->id)
+            ->call('save')
+            ->assertHasErrors(['parent_id' => 'not_in']);
+
+        expect(fn () => app(CategoryService::class)->update($category, [
+            'parent_id' => $grandchild->id,
+        ]))->toThrow(ValidationException::class);
+
+        expect($category->fresh()->parent_id)->toBeNull();
+    });
+
+    it('blocks deleting a category tree when a descendant has a product', function () {
+        $category = Category::create(['name' => 'Electronics']);
+        $child = $category->children()->create(['name' => 'Computers']);
+        $grandchild = $child->children()->create(['name' => 'Laptops']);
+        $product = Product::create([
+            'category_id' => $grandchild->id,
+            'name' => 'Laptop',
+            'sku' => 'TREE-ACTIVE-1',
+            'cost_price' => 100,
+            'selling_price' => 150,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+
+        expect(fn () => app(CategoryService::class)->delete($category))
+            ->toThrow(ValidationException::class);
+
+        expect(Category::count())->toBe(3)
+            ->and(Product::find($product->id))->not->toBeNull();
+    });
+
+    it('blocks deleting a category tree when a descendant has a recycled product', function () {
+        $category = Category::create(['name' => 'Electronics']);
+        $child = $category->children()->create(['name' => 'Computers']);
+        $product = Product::create([
+            'category_id' => $child->id,
+            'name' => 'Archived Computer',
+            'sku' => 'TREE-ARCHIVED-1',
+            'cost_price' => 100,
+            'selling_price' => 150,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+        $product->delete();
+
+        expect(fn () => app(CategoryService::class)->delete($category))
+            ->toThrow(ValidationException::class);
+
+        expect(Category::count())->toBe(2)
+            ->and(Product::withTrashed()->find($product->id))->not->toBeNull();
+    });
+
+    it('deletes an empty category tree and confirms how many descendants will be deleted', function () {
+        $category = Category::create(['name' => 'Electronics']);
+        $child = $category->children()->create(['name' => 'Computers']);
+        $child->children()->create(['name' => 'Laptops']);
+
+        Livewire::test('pages::⚡manage-categories')
+            ->call('confirmDelete', $category->id)
+            ->assertSee('Deleting this category will also delete 2 sub-categories.')
+            ->call('delete')
+            ->assertSee('Category deleted successfully.');
+
+        expect(Category::count())->toBe(0);
     });
 });
 
@@ -114,6 +252,54 @@ describe('Product Management', function () {
             ]);
 
         expect(Product::count())->toBe(0);
+    });
+
+    it('assigns products to nested categories and filters by all descendants', function () {
+        $electronics = Category::create(['name' => 'Electronics']);
+        $computers = $electronics->children()->create(['name' => 'Computers']);
+        $laptops = $computers->children()->create(['name' => 'Laptops']);
+        $stationery = Category::create(['name' => 'Stationery']);
+
+        Livewire::test('pages::⚡manage-products')
+            ->call('openModal')
+            ->assertSee('Electronics > Computers > Laptops')
+            ->set('name', 'Laptop')
+            ->set('sku', 'NESTED-LAPTOP-1')
+            ->set('category_id', (string) $laptops->id)
+            ->set('cost_price', '100')
+            ->set('selling_price', '150')
+            ->set('low_stock_threshold', 5)
+            ->call('save')
+            ->assertSee('Electronics > Computers > Laptops');
+
+        Livewire::test('pages::⚡dashboard')
+            ->assertSee('Electronics > Computers > Laptops');
+
+        Product::create([
+            'category_id' => $computers->id,
+            'name' => 'Desktop',
+            'sku' => 'NESTED-DESKTOP-1',
+            'cost_price' => 100,
+            'selling_price' => 150,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+        Product::create([
+            'category_id' => $stationery->id,
+            'name' => 'Pen',
+            'sku' => 'OTHER-CATEGORY-1',
+            'cost_price' => 1,
+            'selling_price' => 2,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+
+        Livewire::test('pages::⚡manage-products')
+            ->set('filterCategory', (string) $electronics->id)
+            ->assertSee('SKU: NESTED-LAPTOP-1')
+            ->assertSee('SKU: NESTED-DESKTOP-1')
+            ->assertSee('Electronics > Computers > Laptops')
+            ->assertDontSee('SKU: OTHER-CATEGORY-1');
     });
 
     it('archives a product without deleting its stock history', function () {
