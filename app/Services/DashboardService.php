@@ -22,8 +22,7 @@ class DashboardService
 
     public function getLowStockProducts(): Collection
     {
-        return Product::with('category')
-            ->whereColumn('quantity', '<=', 'low_stock_threshold')
+        return Product::whereColumn('quantity', '<=', 'low_stock_threshold')
             ->orderBy('quantity', 'asc')
             ->get();
     }

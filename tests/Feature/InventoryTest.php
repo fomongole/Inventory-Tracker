@@ -9,6 +9,7 @@ use App\Services\ProductService;
 use App\Services\StockMovementService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -300,6 +301,83 @@ describe('Product Management', function () {
             ->assertSee('SKU: NESTED-DESKTOP-1')
             ->assertSee('Electronics > Computers > Laptops')
             ->assertDontSee('SKU: OTHER-CATEGORY-1');
+    });
+
+    it('renders full paths without query growth as categories and products are added', function () {
+        $electronics = Category::create(['name' => 'Electronics']);
+        $computers = $electronics->children()->create(['name' => 'Computers']);
+        $laptops = $computers->children()->create(['name' => 'Laptops']);
+        $gamingLaptops = $laptops->children()->create(['name' => 'Gaming Laptops']);
+        $expectedPath = 'Electronics > Computers > Laptops > Gaming Laptops';
+
+        $createProduct = function (Category $category, string $sku): Product {
+            return Product::create([
+                'category_id' => $category->id,
+                'name' => $sku,
+                'sku' => $sku,
+                'cost_price' => 100,
+                'selling_price' => 150,
+                'quantity' => 0,
+                'low_stock_threshold' => 5,
+            ]);
+        };
+
+        $createProduct($gamingLaptops, 'PATH-ACTIVE-1');
+        $createProduct($gamingLaptops, 'PATH-ARCHIVED-1')->delete();
+
+        $measureQueryCount = function (callable $render): int {
+            DB::flushQueryLog();
+            $render();
+
+            return count(DB::getQueryLog());
+        };
+
+        $renderPages = function () use ($measureQueryCount, $expectedPath): array {
+            return [
+                'products' => $measureQueryCount(
+                    fn () => Livewire::test('pages::⚡manage-products')
+                        ->call('openModal')
+                        ->assertSee($expectedPath)
+                ),
+                'recycleBin' => $measureQueryCount(
+                    fn () => Livewire::test('pages::⚡manage-products')
+                        ->call('setViewMode', 'archive')
+                        ->assertSee($expectedPath)
+                ),
+                'categories' => $measureQueryCount(
+                    fn () => Livewire::test('pages::⚡manage-categories')
+                        ->call('openModal')
+                        ->assertSee($expectedPath)
+                ),
+                'dashboard' => $measureQueryCount(
+                    fn () => Livewire::test('pages::⚡dashboard')->assertSee($expectedPath)
+                ),
+            ];
+        };
+
+        DB::enableQueryLog();
+        $initialQueryCounts = $renderPages();
+
+        foreach (range(1, 12) as $index) {
+            $category = $gamingLaptops->children()->create([
+                'name' => "Accessories {$index}",
+            ]);
+            $product = $createProduct($category, sprintf('PATH-NESTED-%02d', $index));
+
+            if ($index === 1) {
+                $product->delete();
+            }
+        }
+
+        $expandedQueryCounts = $renderPages();
+        DB::disableQueryLog();
+
+        expect($expandedQueryCounts)->toBe($initialQueryCounts);
+
+        Livewire::test('pages::⚡manage-categories')
+            ->assertDontSee('Accessories 4')
+            ->call('gotoPage', 2)
+            ->assertSee('Accessories 4');
     });
 
     it('archives a product without deleting its stock history', function () {

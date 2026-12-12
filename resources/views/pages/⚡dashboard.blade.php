@@ -3,13 +3,18 @@
 use Livewire\Component;
 use Livewire\Attributes\Layout;
 use App\Services\DashboardService;
+use App\Services\CategoryService;
 
 new #[Layout('layouts.app')] class extends Component {
-    public function render(DashboardService $service)
+    public function render(DashboardService $service, CategoryService $categoryService)
     {
+        $categories = $categoryService->getAllWithPaths();
+        $lowStockProducts = $service->getLowStockProducts();
+        $categoryService->setProductCategoryRelations($lowStockProducts, $categories);
+
         return $this->view([
             'stats' => $service->getStats(),
-            'lowStockProducts' => $service->getLowStockProducts(),
+            'lowStockProducts' => $lowStockProducts,
         ]);
     }
 };

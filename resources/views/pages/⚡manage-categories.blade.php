@@ -5,6 +5,7 @@ use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 use App\Services\CategoryService;
 use App\Models\Category;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +22,7 @@ new #[Layout('layouts.app')] class extends Component {
     public $showModal = false;
     public $confirmingDeletionId = null;
 
-    protected function rules(): array
+    protected function rules(Collection $categories): array
     {
         return [
             'name' => [
@@ -39,22 +40,41 @@ new #[Layout('layouts.app')] class extends Component {
             'parent_id' => [
                 'nullable',
                 'exists:categories,id',
-                Rule::notIn($this->unavailableParentIds()),
+                Rule::notIn($this->unavailableParentIds($categories)),
             ],
         ];
     }
 
-    private function unavailableParentIds(): array
+    private function unavailableParentIds(Collection $categories): array
     {
         if (! $this->editingCategoryId) {
             return [];
         }
 
-        $category = Category::find($this->editingCategoryId);
+        $category = $categories->get($this->editingCategoryId);
 
         return $category
-            ? [$category->getKey(), ...$category->descendantIds()]
+            ? [$category->getKey(), ...$this->descendantIdsFrom($category, $categories)]
             : [];
+    }
+
+    private function descendantIdsFrom(Category $category, Collection $categories): array
+    {
+        $categoryId = (string) $category->getKey();
+
+        return $categories->filter(function (Category $candidate) use ($categoryId): bool {
+            $parent = $candidate->parent;
+
+            while ($parent !== null) {
+                if ((string) $parent->getKey() === $categoryId) {
+                    return true;
+                }
+
+                $parent = $parent->parent;
+            }
+
+            return false;
+        })->keys()->all();
     }
 
     public function openModal(): void
@@ -78,7 +98,8 @@ new #[Layout('layouts.app')] class extends Component {
     public function save(CategoryService $service): void
     {
         $this->parent_id = $this->parent_id === '' ? null : $this->parent_id;
-        $this->validate($this->rules(), [
+        $categories = $service->getAllWithPaths();
+        $this->validate($this->rules($categories), [
             'parent_id.not_in' => 'A category cannot be its own parent or moved under one of its sub-categories.',
         ]);
 
@@ -123,18 +144,16 @@ new #[Layout('layouts.app')] class extends Component {
 
     public function render(CategoryService $service)
     {
-        $categoryBeingDeleted = $this->confirmingDeletionId
-            ? Category::find($this->confirmingDeletionId)
-            : null;
+        $categories = $service->getAllWithPaths();
+        $categoryBeingDeleted = $categories->get($this->confirmingDeletionId);
 
         return $this->view([
-            'categories' => $service->getPaginated(),
-            'parentCategories' => Category::query()
-                ->whereNotIn('id', $this->unavailableParentIds())
-                ->orderBy('name')
-                ->get(),
+            'categories' => $service->getPaginated($categories),
+            'parentCategories' => $categories->except($this->unavailableParentIds($categories)),
             'categoryBeingDeleted' => $categoryBeingDeleted,
-            'categoryBeingDeletedDescendantCount' => count($categoryBeingDeleted?->descendantIds() ?? []),
+            'categoryBeingDeletedDescendantCount' => $categoryBeingDeleted
+                ? count($this->descendantIdsFrom($categoryBeingDeleted, $categories))
+                : 0,
         ]);
     }
 };

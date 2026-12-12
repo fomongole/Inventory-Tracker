@@ -7,14 +7,51 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\LengthAwarePaginator as PaginatorResult;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CategoryService
 {
-    public function getPaginated(): LengthAwarePaginator
+    public function getAllWithPaths(): Collection
     {
-        return Category::with('parent')->latest()->paginate(10);
+        $categoriesById = Category::query()->get()->keyBy('id');
+
+        $categoriesById->each(static function (Category $category) use ($categoriesById): void {
+            $category->setRelation('parent', $categoriesById->get($category->parent_id));
+        });
+
+        return $categoriesById->sortBy('full_path');
+    }
+
+    public function getPaginated(Collection $categories): LengthAwarePaginator
+    {
+        $perPage = 10;
+        $currentPage = Paginator::resolveCurrentPage();
+
+        return new PaginatorResult(
+            $categories->forPage($currentPage, $perPage)->values(),
+            $categories->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => Paginator::resolveCurrentPath(),
+                'query' => request()->query(),
+            ],
+        );
+    }
+
+    public function setProductCategoryRelations(Collection|LengthAwarePaginator $products, Collection $categories): void
+    {
+        $productCollection = $products instanceof LengthAwarePaginator
+            ? $products->getCollection()
+            : $products;
+
+        $productCollection->each(static function (Product $product) use ($categories): void {
+            $product->setRelation('category', $categories->get($product->category_id));
+        });
     }
 
     public function create(array $data): Category

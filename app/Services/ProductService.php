@@ -15,7 +15,6 @@ class ProductService
     public function getPaginated(?string $search = null, ?string $categoryId = null): LengthAwarePaginator
     {
         return Product::query()
-            ->with('category') // Eager load to prevent N+1 queries
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -37,7 +36,6 @@ class ProductService
     public function getArchivedPaginated(?string $search = null): LengthAwarePaginator
     {
         return Product::onlyTrashed()
-            ->with('category')
             ->withCount('stockMovements')
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {

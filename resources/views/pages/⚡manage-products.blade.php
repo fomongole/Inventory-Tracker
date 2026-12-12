@@ -4,8 +4,8 @@ use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 use App\Services\ProductService;
+use App\Services\CategoryService;
 use App\Models\Product;
-use App\Models\Category;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -199,16 +199,21 @@ new #[Layout('layouts.app')] class extends Component {
         $this->resetPage();
     }
 
-    public function render(ProductService $service)
+    public function render(ProductService $service, CategoryService $categoryService)
     {
+        $categories = $categoryService->getAllWithPaths();
+        $products = $this->viewMode === 'archive'
+            ? $service->getArchivedPaginated($this->search)
+            : $service->getPaginated($this->search, $this->filterCategory);
+
+        $categoryService->setProductCategoryRelations($products, $categories);
+
         return $this->view([
-            'products' => $this->viewMode === 'archive'
-                ? $service->getArchivedPaginated($this->search)
-                : $service->getPaginated($this->search, $this->filterCategory),
+            'products' => $products,
             'archivedProductCount' => $this->viewMode === 'archive'
                 ? $service->getArchivedCount()
                 : 0,
-            'categories' => Category::orderBy('name')->get(),
+            'categories' => $categories,
         ]);
     }
 };
