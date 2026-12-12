@@ -26,6 +26,43 @@ class CategoryService
         return $categoriesById->sortBy('full_path');
     }
 
+    public function getDescendantIdsFromMap(Collection $categories, int|string $categoryId): array
+    {
+        $childrenByParent = [];
+
+        foreach ($categories as $category) {
+            if ($category->parent_id !== null) {
+                $childrenByParent[(string) $category->parent_id][] = $category->getKey();
+            }
+        }
+
+        $descendantIds = [];
+        $frontier = [$categoryId];
+        $visited = [(string) $categoryId => true];
+
+        while ($frontier !== []) {
+            $nextFrontier = [];
+
+            foreach ($frontier as $parentId) {
+                foreach ($childrenByParent[(string) $parentId] ?? [] as $childId) {
+                    $childKey = (string) $childId;
+
+                    if (isset($visited[$childKey])) {
+                        continue;
+                    }
+
+                    $visited[$childKey] = true;
+                    $descendantIds[] = $childId;
+                    $nextFrontier[] = $childId;
+                }
+            }
+
+            $frontier = $nextFrontier;
+        }
+
+        return $descendantIds;
+    }
+
     public function getPaginated(Collection $categories): LengthAwarePaginator
     {
         $perPage = 10;

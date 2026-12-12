@@ -133,6 +133,24 @@ describe('Category Management', function () {
         expect($category->fresh()->parent_id)->toBeNull();
     });
 
+    it('returns descendants from a loaded category map without querying', function () {
+        $electronics = Category::create(['name' => 'Electronics']);
+        $computers = $electronics->children()->create(['name' => 'Computers']);
+        $laptops = $computers->children()->create(['name' => 'Laptops']);
+        $gamingLaptops = $laptops->children()->create(['name' => 'Gaming Laptops']);
+        $service = app(CategoryService::class);
+        $categories = $service->getAllWithPaths();
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $descendantIds = $service->getDescendantIdsFromMap($categories, $electronics->id);
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        expect($descendantIds)->toBe([$computers->id, $laptops->id, $gamingLaptops->id])
+            ->and($queryCount)->toBe(0);
+    });
+
     it('blocks deleting a category tree when a descendant has a product', function () {
         $category = Category::create(['name' => 'Electronics']);
         $child = $category->children()->create(['name' => 'Computers']);
@@ -549,6 +567,39 @@ describe('Product Management', function () {
 
         expect(fn () => app(ProductService::class)->permanentlyDelete($product))
             ->toThrow(ValidationException::class);
+        expect(Product::withTrashed()->find($product->id))->not->toBeNull()
+            ->and(StockMovement::count())->toBe(1);
+    });
+
+    it('shows an error and closes the modal when permanent deletion is blocked', function () {
+        $product = Product::create([
+            'category_id' => Category::create(['name' => 'Tracked Modal'])->id,
+            'name' => 'Tracked Product',
+            'sku' => 'TRACKED-MODAL-1',
+            'cost_price' => 10,
+            'selling_price' => 20,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+        StockMovement::create([
+            'product_id' => $product->id,
+            'type' => StockMovementType::IN,
+            'quantity' => 1,
+            'previous_quantity' => 0,
+            'new_quantity' => 1,
+            'note' => 'Received',
+        ]);
+        $product->delete();
+
+        Livewire::test('pages::⚡manage-products')
+            ->call('setViewMode', 'archive')
+            ->call('confirmPermanentDelete', $product->id)
+            ->assertSee('Permanently Delete Product?')
+            ->call('permanentlyDelete')
+            ->assertSee('Only archived products with zero stock and no stock movement history can be permanently deleted.')
+            ->assertSet('confirmingPermanentDeletionId', null)
+            ->assertDontSee('Permanently Delete Product?');
+
         expect(Product::withTrashed()->find($product->id))->not->toBeNull()
             ->and(StockMovement::count())->toBe(1);
     });

@@ -185,11 +185,16 @@ new #[Layout('layouts.app')] class extends Component {
         $this->confirmingPermanentDeletionId = $id;
     }
 
-    public function permanentlyDelete(ProductService $service)
+    public function permanentlyDelete(ProductService $service): void
     {
-        $product = Product::onlyTrashed()->findOrFail($this->confirmingPermanentDeletionId);
-        $service->permanentlyDelete($product);
-        session()->flash('message', 'Product permanently deleted.');
+        try {
+            $product = Product::onlyTrashed()->findOrFail($this->confirmingPermanentDeletionId);
+            $service->permanentlyDelete($product);
+            session()->flash('message', 'Product permanently deleted.');
+        } catch (ValidationException $exception) {
+            session()->flash('error', $exception->validator->errors()->first('delete'));
+        }
+
         $this->confirmingPermanentDeletionId = null;
     }
 
