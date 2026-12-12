@@ -6,6 +6,8 @@ namespace App\Services;
 
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ProductService
 {
@@ -16,7 +18,7 @@ class ProductService
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('sku', 'like', "%{$search}%");
+                        ->orWhere('sku', 'like', "%{$search}%");
                 });
             })
             ->when($categoryId, function ($query, $categoryId) {
@@ -26,26 +28,95 @@ class ProductService
             ->paginate(10);
     }
 
+    public function getArchivedPaginated(?string $search = null): LengthAwarePaginator
+    {
+        return Product::onlyTrashed()
+            ->with('category')
+            ->withCount('stockMovements')
+            ->when($search, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('sku', 'like', "%{$search}%");
+                });
+            })
+            ->latest('deleted_at')
+            ->paginate(10);
+    }
+
+    public function getArchivedCount(): int
+    {
+        return Product::onlyTrashed()->count();
+    }
+
     public function create(array $data): Product
     {
         // Force initial quantity to 0. Stock must be added via Stock Movements.
         $data['quantity'] = 0;
-        
+
         return Product::create($data);
     }
 
     public function update(Product $product, array $data): Product
     {
-        // Prevent quantity from being updated here. 
-        unset($data['quantity']); 
-        
+        // Prevent quantity from being updated.
+        unset($data['quantity']);
+
         $product->update($data);
+
         return $product;
     }
 
     public function delete(Product $product): void
     {
-        // Stock movements will be cascade deleted automatically by the database.
+        // Archive the product; stock movements remain as audit history.
         $product->delete();
+    }
+
+    public function restore(Product $product): Product
+    {
+        $product->restore();
+
+        return $product;
+    }
+
+    public function restoreAll(): int
+    {
+        return DB::transaction(function (): int {
+            $restoredCount = 0;
+
+            Product::onlyTrashed()->chunkById(100, function ($products) use (&$restoredCount): void {
+                foreach ($products as $product) {
+                    $product->restore();
+                    $restoredCount++;
+                }
+            });
+
+            return $restoredCount;
+        });
+    }
+
+    public function canBePermanentlyDeleted(Product $product): bool
+    {
+        return $product->trashed()
+            && $product->quantity === 0
+            && ! $product->stockMovements()->exists();
+    }
+
+    public function permanentlyDelete(Product $product): void
+    {
+        DB::transaction(function () use ($product): void {
+            $archivedProduct = Product::onlyTrashed()
+                ->whereKey($product->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $this->canBePermanentlyDeleted($archivedProduct)) {
+                throw ValidationException::withMessages([
+                    'delete' => 'Only archived products with zero stock and no stock movement history can be permanently deleted.',
+                ]);
+            }
+
+            $archivedProduct->forceDelete();
+        });
     }
 }

@@ -24,10 +24,13 @@ new #[Layout('layouts.app')] class extends Component {
     public $selling_price = '';
     public $low_stock_threshold = 10;
     public $editingProductId = null;
+    public $viewMode = 'active';
 
     // Modal State
     public $showModal = false;
     public $confirmingDeletionId = null;
+    public $confirmingPermanentDeletionId = null;
+    public $confirmingRestoreAll = false;
 
     // Reset pagination when search/filter changes
     public function updatedSearch() { $this->resetPage(); }
@@ -131,14 +134,70 @@ new #[Layout('layouts.app')] class extends Component {
     {
         $product = Product::findOrFail($this->confirmingDeletionId);
         $service->delete($product);
-        session()->flash('message', 'Product deleted successfully.');
+        session()->flash('message', 'Product moved to the recycle bin.');
         $this->confirmingDeletionId = null;
+    }
+
+    public function restoreAll(ProductService $service)
+    {
+        $restoredCount = $service->restoreAll();
+        $this->confirmingRestoreAll = false;
+
+        if ($restoredCount === 0) {
+            session()->flash('error', 'The Recycle Bin is empty.');
+
+            return;
+        }
+
+        $message = $restoredCount === 1
+            ? '1 product restored successfully.'
+            : "{$restoredCount} products restored successfully.";
+
+        session()->flash('message', $message);
+        $this->resetPage();
+    }
+
+    public function confirmRestoreAll()
+    {
+        $this->confirmingRestoreAll = true;
+    }
+
+    public function restoreProduct($id, ProductService $service)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        $service->restore($product);
+        session()->flash('message', 'Product restored successfully.');
+        $this->resetPage();
+    }
+
+    public function confirmPermanentDelete($id)
+    {
+        $this->confirmingPermanentDeletionId = $id;
+    }
+
+    public function permanentlyDelete(ProductService $service)
+    {
+        $product = Product::onlyTrashed()->findOrFail($this->confirmingPermanentDeletionId);
+        $service->permanentlyDelete($product);
+        session()->flash('message', 'Product permanently deleted.');
+        $this->confirmingPermanentDeletionId = null;
+    }
+
+    public function setViewMode($mode)
+    {
+        $this->viewMode = $mode === 'archive' ? 'archive' : 'active';
+        $this->resetPage();
     }
 
     public function render(ProductService $service)
     {
         return $this->view([
-            'products' => $service->getPaginated($this->search, $this->filterCategory),
+            'products' => $this->viewMode === 'archive'
+                ? $service->getArchivedPaginated($this->search)
+                : $service->getPaginated($this->search, $this->filterCategory),
+            'archivedProductCount' => $this->viewMode === 'archive'
+                ? $service->getArchivedCount()
+                : 0,
             'categories' => Category::orderBy('name')->get(),
         ]);
     }
@@ -149,28 +208,57 @@ new #[Layout('layouts.app')] class extends Component {
     <!-- Header -->
     <div class="flex flex-col sm:flex-row justify-between sm:items-center mb-6 gap-4">
         <h2 class="text-2xl font-semibold text-gray-900">Products</h2>
-        <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium w-full sm:w-auto">
-            Add Product
+        @if($viewMode === 'active')
+            <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium w-full sm:w-auto">
+                Add Product
+            </button>
+        @elseif($archivedProductCount > 1)
+            <button wire:click="confirmRestoreAll" class="bg-green-700 text-white px-4 py-2 rounded-md hover:bg-green-800 text-sm font-medium w-full sm:w-auto">
+                Restore All
+            </button>
+        @endif
+    </div>
+
+    <div class="flex gap-2 mb-4">
+        <button
+            wire:click="setViewMode('active')"
+            class="px-4 py-2 rounded-md text-sm font-medium {{ $viewMode === 'active' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}"
+        >
+            Active Products
+        </button>
+        <button
+            wire:click="setViewMode('archive')"
+            class="px-4 py-2 rounded-md text-sm font-medium {{ $viewMode === 'archive' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}"
+        >
+            Recycle Bin
         </button>
     </div>
 
     @if (session()->has('message'))
         <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
     @endif
+    @if (session()->has('error'))
+        <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
+    @endif
+    @error('delete')
+        <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ $message }}</div>
+    @enderror
 
     <!-- Search & Filter -->
     <div class="flex flex-col sm:flex-row gap-4 mb-4">
         <div class="flex-1">
             <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by name or SKU..." class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
         </div>
-        <div class="w-full sm:w-64">
-            <select wire:model.live="filterCategory" class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                <option value="">All Categories</option>
-                @foreach($categories as $category)
-                    <option value="{{ $category->id }}">{{ $category->name }}</option>
-                @endforeach
-            </select>
-        </div>
+        @if($viewMode === 'active')
+            <div class="w-full sm:w-64">
+                <select wire:model.live="filterCategory" class="w-full rounded-md border border-gray-400 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                    <option value="">All Categories</option>
+                    @foreach($categories as $category)
+                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
     </div>
 
     <!-- Table -->
@@ -210,8 +298,15 @@ new #[Layout('layouts.app')] class extends Component {
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <button wire:click="edit({{ $product->id }})" class="text-indigo-600 hover:text-indigo-900 mr-3">Edit</button>
-                            <button wire:click="confirmDelete({{ $product->id }})" class="text-red-600 hover:text-red-900">Delete</button>
+                            @if($viewMode === 'archive')
+                                <button wire:click="restoreProduct({{ $product->id }})" class="text-green-700 hover:text-green-900 mr-3">Restore</button>
+                                @if($product->quantity === 0 && $product->stock_movements_count === 0)
+                                    <button wire:click="confirmPermanentDelete({{ $product->id }})" class="text-red-600 hover:text-red-900">Permanently Delete</button>
+                                @endif
+                            @else
+                                <button wire:click="edit({{ $product->id }})" class="text-indigo-600 hover:text-indigo-900 mr-3">Edit</button>
+                                <button wire:click="confirmDelete({{ $product->id }})" class="text-red-600 hover:text-red-900">Delete</button>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -235,19 +330,19 @@ new #[Layout('layouts.app')] class extends Component {
                 <form wire:submit="save" class="space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Name</label>
+                            <label class="block text-sm font-medium text-gray-700">Name <span class="text-red-500" aria-hidden="true">*</span></label>
                             <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">SKU</label>
+                            <label class="block text-sm font-medium text-gray-700">SKU <span class="text-red-500" aria-hidden="true">*</span></label>
                             <input type="text" wire:model="sku" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('sku') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Category</label>
+                        <label class="block text-sm font-medium text-gray-700">Category <span class="text-red-500" aria-hidden="true">*</span></label>
                         <select wire:model="category_id" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             <option value="">Select Category...</option>
                             @foreach($categories as $category)
@@ -264,17 +359,17 @@ new #[Layout('layouts.app')] class extends Component {
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Cost Price</label>
-                            <input type="number" step="0.01" wire:model="cost_price" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <label class="block text-sm font-medium text-gray-700">Cost Price <span class="text-red-500" aria-hidden="true">*</span></label>
+                            <x-money-input model="cost_price" aria-label="Cost Price" />
                             @error('cost_price') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Selling Price</label>
-                            <input type="number" step="0.01" wire:model="selling_price" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <label class="block text-sm font-medium text-gray-700">Selling Price <span class="text-red-500" aria-hidden="true">*</span></label>
+                            <x-money-input model="selling_price" aria-label="Selling Price" />
                             @error('selling_price') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Low Stock Alert</label>
+                            <label class="block text-sm font-medium text-gray-700">Low Stock Alert <span class="text-red-500" aria-hidden="true">*</span></label>
                             <input type="number" wire:model="low_stock_threshold" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @error('low_stock_threshold') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                         </div>
@@ -294,10 +389,36 @@ new #[Layout('layouts.app')] class extends Component {
         <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
                 <h3 class="text-lg font-medium mb-2">Delete Product?</h3>
-                <p class="text-sm text-gray-500 mb-6">Are you sure you want to delete this product? All stock history for this product will also be lost.</p>
+                <p class="text-sm text-gray-500 mb-6">This product will move to the recycle bin, where it can be restored later.</p>
                 <div class="flex justify-center space-x-3">
                     <button wire:click="$set('confirmingDeletionId', null)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
                     <button wire:click="delete" class="px-4 py-2 text-sm text-white bg-red-600 rounded-md hover:bg-red-700">Delete</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if($confirmingPermanentDeletionId)
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
+                <h3 class="text-lg font-medium mb-2">Permanently Delete Product?</h3>
+                <p class="text-sm text-gray-500 mb-6">This cannot be undone. Only products in the Recycle Bin with zero stock and no stock movement history can be permanently deleted.</p>
+                <div class="flex justify-center space-x-3">
+                    <button wire:click="$set('confirmingPermanentDeletionId', null)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
+                    <button wire:click="permanentlyDelete" class="px-4 py-2 text-sm text-white bg-red-600 rounded-md hover:bg-red-700">Permanently Delete</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if($confirmingRestoreAll)
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
+                <h3 class="text-lg font-medium mb-2">Restore All Products?</h3>
+                <p class="text-sm text-gray-500 mb-6">All products in the Recycle Bin will be restored and returned to the active products list.</p>
+                <div class="flex justify-center space-x-3">
+                    <button wire:click="$set('confirmingRestoreAll', false)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
+                    <button wire:click="restoreAll" class="px-4 py-2 text-sm text-white bg-green-700 rounded-md hover:bg-green-800">Restore All</button>
                 </div>
             </div>
         </div>

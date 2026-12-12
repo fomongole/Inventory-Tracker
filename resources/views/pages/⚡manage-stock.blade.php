@@ -77,7 +77,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         <form wire:submit="save" class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-gray-700">Product</label>
+                <label class="block text-sm font-medium text-gray-700">Product <span class="text-red-500" aria-hidden="true">*</span></label>
                 <select wire:model="product_id" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="">Select Product...</option>
                     @foreach($products as $product)
@@ -89,7 +89,7 @@ new #[Layout('layouts.app')] class extends Component {
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Movement Type</label>
+                    <label class="block text-sm font-medium text-gray-700">Movement Type <span class="text-red-500" aria-hidden="true">*</span></label>
                     <select wire:model="type" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="in">Stock In (Receive)</option>
                         <option value="out">Stock Out (Remove)</option>
@@ -97,7 +97,7 @@ new #[Layout('layouts.app')] class extends Component {
                     @error('type') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Quantity</label>
+                    <label class="block text-sm font-medium text-gray-700">Quantity <span class="text-red-500" aria-hidden="true">*</span></label>
                     <input type="number" wire:model="quantity" min="1" class="mt-1 block w-full rounded-md border border-gray-400 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     @error('quantity') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                 </div>
