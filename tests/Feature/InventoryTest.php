@@ -623,6 +623,39 @@ describe('Product Management', function () {
 });
 
 describe('Stock Management', function () {
+    it('records stock movements through the searchable product selector', function () {
+        $product = Product::create([
+            'category_id' => Category::create(['name' => 'Searchable Stock'])->id,
+            'name' => 'Available Product',
+            'sku' => 'ACTIVE-STOCK-1',
+            'cost_price' => 10,
+            'selling_price' => 20,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+        $archivedProduct = Product::create([
+            'category_id' => Category::create(['name' => 'Archived Searchable Stock'])->id,
+            'name' => 'Archived Product',
+            'sku' => 'ARCHIVED-STOCK-1',
+            'cost_price' => 10,
+            'selling_price' => 20,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+        $archivedProduct->delete();
+
+        Livewire::test('pages::⚡manage-stock')
+            ->assertSee('Available Product (SKU: ACTIVE-STOCK-1) - Current: 0')
+            ->assertDontSee('Archived Product (SKU: ARCHIVED-STOCK-1) - Current: 0')
+            ->set('product_id', (string) $product->id)
+            ->set('quantity', '4')
+            ->call('save')
+            ->assertSee('Stock movement recorded successfully.');
+
+        expect($product->fresh()->quantity)->toBe(4)
+            ->and(StockMovement::where('product_id', $product->id)->value('quantity'))->toBe(4);
+    });
+
     it('correctly records stock in and increases quantity', function () {
         $product = Product::create([
             'category_id' => Category::create(['name' => 'Test'])->id,
