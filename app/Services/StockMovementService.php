@@ -16,11 +16,28 @@ class StockMovementService
     public function recordMovement(Product $product, array $data): StockMovement
     {
         return DB::transaction(function () use ($product, $data) {
-            $type = StockMovementType::from($data['type']);
-            $quantity = (int) $data['quantity'];
-            $previousQuantity = $product->quantity;
+            $type = $data['type'] ?? null;
+            $type = is_string($type) ? StockMovementType::tryFrom($type) : null;
 
-            // Prevent negative stock
+            if ($type === null) {
+                throw ValidationException::withMessages([
+                    'type' => 'Select a valid stock movement type.',
+                ]);
+            }
+
+            $quantity = filter_var($data['quantity'] ?? null, FILTER_VALIDATE_INT);
+
+            if ($quantity === false || $quantity < 1) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'The movement quantity must be a whole number greater than zero.',
+                ]);
+            }
+
+            $lockedProduct = Product::query()
+                ->lockForUpdate()
+                ->findOrFail($product->getKey());
+            $previousQuantity = $lockedProduct->quantity;
+
             if ($type === StockMovementType::OUT && $quantity > $previousQuantity) {
                 throw ValidationException::withMessages([
                     'quantity' => "Cannot remove {$quantity} items. Only {$previousQuantity} available in stock.",
@@ -32,12 +49,10 @@ class StockMovementService
                 ? $previousQuantity + $quantity
                 : $previousQuantity - $quantity;
 
-            // Update the product
-            $product->update(['quantity' => $newQuantity]);
+            $lockedProduct->update(['quantity' => $newQuantity]);
 
-            // Record the history log
             return StockMovement::create([
-                'product_id' => $product->id,
+                'product_id' => $lockedProduct->id,
                 'type' => $type,
                 'quantity' => $quantity,
                 'previous_quantity' => $previousQuantity,

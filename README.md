@@ -120,6 +120,7 @@ Application rules are reinforced by the schema:
 - Paginated listing (10 per page) with low-stock highlighting.
 - **Initial quantity is locked to `0`.** Stock must be received through Stock Management, which guarantees that every unit has a movement record.
 - Quantity cannot be edited through the product form; `ProductService` explicitly strips it from update data.
+- Products with remaining stock cannot be deleted; record the actual stock movement that brings quantity to zero first.
 - Deleting a product archives it in the recycle bin.
 - Archived products can be restored.
 - Restore All is available in the recycle bin when it contains more than one product.

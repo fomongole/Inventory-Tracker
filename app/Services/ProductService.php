@@ -68,8 +68,19 @@ class ProductService
 
     public function delete(Product $product): void
     {
-        // Archive the product; stock movements remain as audit history.
-        $product->delete();
+        DB::transaction(function () use ($product): void {
+            $lockedProduct = Product::query()
+                ->lockForUpdate()
+                ->findOrFail($product->getKey());
+
+            if ($lockedProduct->quantity > 0) {
+                throw ValidationException::withMessages([
+                    'delete' => 'Products with stock cannot be deleted. Record the stock movement that brings the quantity to zero first.',
+                ]);
+            }
+
+            $lockedProduct->delete();
+        });
     }
 
     public function restore(Product $product): Product

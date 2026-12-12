@@ -7,6 +7,7 @@ use App\Services\ProductService;
 use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 new #[Layout('layouts.app')] class extends Component {
     use WithPagination;
@@ -61,11 +62,13 @@ new #[Layout('layouts.app')] class extends Component {
             'cost_price' => [
                 'required',
                 'numeric',
+                'decimal:0,2',
                 'min:0',
             ],
             'selling_price' => [
                 'required',
                 'numeric',
+                'decimal:0,2',
                 'min:0',
             ],
             'low_stock_threshold' => [
@@ -100,7 +103,9 @@ new #[Layout('layouts.app')] class extends Component {
 
     public function save(ProductService $service)
     {
-        $this->validate();
+        $this->validate($this->rules(), [
+            'sku.unique' => 'This SKU is already in use by an active or recycled product.',
+        ]);
 
         $data = [
             'name' => $this->name,
@@ -125,16 +130,21 @@ new #[Layout('layouts.app')] class extends Component {
         $this->reset(['name', 'sku', 'category_id', 'description', 'cost_price', 'selling_price', 'low_stock_threshold', 'editingProductId']);
     }
 
-    public function confirmDelete($id)
+    public function confirmDelete(int $id): void
     {
         $this->confirmingDeletionId = $id;
     }
 
-    public function delete(ProductService $service)
+    public function delete(ProductService $service): void
     {
-        $product = Product::findOrFail($this->confirmingDeletionId);
-        $service->delete($product);
-        session()->flash('message', 'Product moved to the recycle bin.');
+        try {
+            $product = Product::findOrFail($this->confirmingDeletionId);
+            $service->delete($product);
+            session()->flash('message', 'Product moved to the recycle bin.');
+        } catch (ValidationException $exception) {
+            session()->flash('error', $exception->validator->errors()->first('delete'));
+        }
+
         $this->confirmingDeletionId = null;
     }
 
@@ -240,10 +250,6 @@ new #[Layout('layouts.app')] class extends Component {
     @if (session()->has('error'))
         <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
     @endif
-    @error('delete')
-        <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ $message }}</div>
-    @enderror
-
     <!-- Search & Filter -->
     <div class="flex flex-col sm:flex-row gap-4 mb-4">
         <div class="flex-1">

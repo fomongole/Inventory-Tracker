@@ -23,15 +23,16 @@ class CategoryService
     public function update(Category $category, array $data): Category
     {
         $category->update($data);
+
         return $category;
     }
 
     public function delete(Category $category): void
     {
         // A category cannot be deleted while it has associated products.
-        if ($category->products()->exists()) {
+        if ($category->products()->withTrashed()->exists()) {
             throw ValidationException::withMessages([
-                'delete' => 'This category cannot be deleted because it has products attached to it.'
+                'delete' => 'This category cannot be deleted because it has products attached to it.',
             ]);
         }
 
