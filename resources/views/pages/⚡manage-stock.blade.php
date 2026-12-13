@@ -2,9 +2,12 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Computed;
 use App\Services\StockMovementService;
 use App\Models\Product;
 use App\Enums\StockMovementType;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 new #[Layout('layouts.app')] class extends Component {
@@ -63,18 +66,22 @@ new #[Layout('layouts.app')] class extends Component {
         }
     }
 
-    public function render()
+    #[Computed]
+    public function productOptions(): Collection
     {
         $products = Product::query()
             ->orderBy('name')
             ->get();
 
-        return $this->view([
-            'productOptions' => $products->map(fn (Product $product) => [
-                'value' => (string) $product->id,
-                'label' => "{$product->name} (SKU: {$product->sku}) - Current: {$product->quantity}",
-            ]),
+        return $products->map(fn (Product $product) => [
+            'value' => (string) $product->id,
+            'label' => "{$product->name} (SKU: {$product->sku}) - Current: {$product->quantity}",
         ]);
+    }
+
+    public function render(): View
+    {
+        return $this->view();
     }
 };
 ?>
@@ -94,7 +101,7 @@ new #[Layout('layouts.app')] class extends Component {
                     class="mt-1"
                     model="product_id"
                     :live="true"
-                    :options="$productOptions"
+                    :options="$this->productOptions"
                     placeholder="Search by name or SKU..."
                 />
 

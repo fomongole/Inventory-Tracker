@@ -2,9 +2,12 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Computed;
 use Livewire\WithPagination;
 use App\Services\CategoryService;
 use App\Models\Category;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -40,26 +43,55 @@ new #[Layout('layouts.app')] class extends Component {
             'parent_id' => [
                 'nullable',
                 'exists:categories,id',
-                Rule::notIn($this->unavailableParentIds()),
+                Rule::notIn($this->unavailableParentIds),
             ],
         ];
     }
 
-    // IDs that cannot be chosen as the parent while editing:
-    // the category itself plus all of its descendants (picking one would create a loop).
-    // Pass an already-loaded $categories collection to avoid an extra query.
-    private function unavailableParentIds(?Collection $categories = null): array
+    #[Computed]
+    public function allCategories(): Collection
+    {
+        return app(CategoryService::class)->getAllWithPaths();
+    }
+
+    #[Computed]
+    public function categories(): LengthAwarePaginator
+    {
+        return app(CategoryService::class)->getPaginated($this->allCategories);
+    }
+
+    #[Computed]
+    public function parentCategories(): Collection
+    {
+        return $this->allCategories->except($this->unavailableParentIds);
+    }
+
+    #[Computed]
+    public function categoryBeingDeletedDescendantCount(): int
+    {
+        if (! $this->confirmingDeletionId) {
+            return 0;
+        }
+
+        return count(app(CategoryService::class)->getDescendantIdsFromMap(
+            $this->allCategories,
+            $this->confirmingDeletionId,
+        ));
+    }
+
+    #[Computed]
+    public function unavailableParentIds(): array
     {
         if (! $this->editingCategoryId) {
             return [];
         }
 
-        $service = app(CategoryService::class);
-        $categories ??= $service->getAllWithPaths();
-
         return [
             $this->editingCategoryId,
-            ...$service->getDescendantIdsFromMap($categories, $this->editingCategoryId),
+            ...app(CategoryService::class)->getDescendantIdsFromMap(
+                $this->allCategories,
+                $this->editingCategoryId,
+            ),
         ];
     }
 
@@ -111,6 +143,12 @@ new #[Layout('layouts.app')] class extends Component {
             session()->flash('message', 'Category created successfully.');
         }
 
+        unset($this->allCategories);
+        unset($this->categories);
+        unset($this->parentCategories);
+        unset($this->categoryBeingDeletedDescendantCount);
+        unset($this->unavailableParentIds);
+
         $this->showModal = false;
         $this->reset(['name', 'description', 'parent_id', 'editingCategoryId']);
     }
@@ -140,19 +178,9 @@ new #[Layout('layouts.app')] class extends Component {
         $this->confirmingDeletionId = null;
     }
 
-    public function render(CategoryService $service)
+    public function render(): View
     {
-        $categories = $service->getAllWithPaths();
-        $categoryBeingDeleted = $categories->get($this->confirmingDeletionId);
-
-        return $this->view([
-            'categories' => $service->getPaginated($categories),
-            'parentCategories' => $categories->except($this->unavailableParentIds($categories)),
-            'categoryBeingDeleted' => $categoryBeingDeleted,
-            'categoryBeingDeletedDescendantCount' => $categoryBeingDeleted
-                ? count($service->getDescendantIdsFromMap($categories, $categoryBeingDeleted->getKey()))
-                : 0,
-        ]);
+        return $this->view();
     }
 };
 ?>
@@ -185,7 +213,7 @@ new #[Layout('layouts.app')] class extends Component {
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
-                @forelse ($categories as $category)
+                @forelse ($this->categories as $category)
                     <tr wire:key="category-{{ $category->id }}">
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ $category->full_path }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $category->description ?? 'N/A' }}</td>
@@ -203,7 +231,7 @@ new #[Layout('layouts.app')] class extends Component {
             </tbody>
         </table>
         <div class="px-6 py-4 border-t border-gray-200">
-            {{ $categories->links() }}
+            {{ $this->categories->links() }}
         </div>
     </div>
 
@@ -224,7 +252,7 @@ new #[Layout('layouts.app')] class extends Component {
                         <x-searchable-select
                             class="mt-1"
                             model="parent_id"
-                            :options="$parentCategories->map(fn ($parentCategory) => ['value' => $parentCategory->id, 'label' => $parentCategory->full_path])"
+                            :options="$this->parentCategories->map(fn ($parentCategory) => ['value' => $parentCategory->id, 'label' => $parentCategory->full_path])"
                             placeholder="None (top-level category)"
                             empty-label="None (top-level category)"
                         />
@@ -256,8 +284,8 @@ new #[Layout('layouts.app')] class extends Component {
             <div class="bg-white rounded-lg p-6 w-full max-w-sm text-center">
                 <h3 class="text-lg font-medium mb-2">Delete Category?</h3>
                 <p class="text-sm text-gray-500 mb-6">
-                    @if($categoryBeingDeletedDescendantCount > 0)
-                        Deleting this category will also delete {{ $categoryBeingDeletedDescendantCount }} sub-categories. This action cannot be undone.
+                    @if($this->categoryBeingDeletedDescendantCount > 0)
+                        Deleting this category will also delete {{ $this->categoryBeingDeletedDescendantCount }} sub-categories. This action cannot be undone.
                     @else
                         Are you sure you want to delete this category? This action cannot be undone.
                     @endif

@@ -2,20 +2,37 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Computed;
 use App\Services\DashboardService;
 use App\Services\CategoryService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 
 new #[Layout('layouts.app')] class extends Component {
-    public function render(DashboardService $service, CategoryService $categoryService)
+    #[Computed]
+    public function stats(): array
     {
-        $categories = $categoryService->getAllWithPaths();
-        $lowStockProducts = $service->getLowStockProducts();
-        $categoryService->setProductCategoryRelations($lowStockProducts, $categories);
+        return app(DashboardService::class)->getStats();
+    }
 
-        return $this->view([
-            'stats' => $service->getStats(),
-            'lowStockProducts' => $lowStockProducts,
-        ]);
+    #[Computed]
+    public function categories(): Collection
+    {
+        return app(CategoryService::class)->getAllWithPaths();
+    }
+
+    #[Computed]
+    public function lowStockProducts(): Collection
+    {
+        $products = app(DashboardService::class)->getLowStockProducts();
+        app(CategoryService::class)->setProductCategoryRelations($products, $this->categories);
+
+        return $products;
+    }
+
+    public function render(): View
+    {
+        return $this->view();
     }
 };
 ?>
@@ -32,7 +49,7 @@ new #[Layout('layouts.app')] class extends Component {
             </div>
             <div class="ml-5">
                 <dt class="text-sm font-medium text-gray-500">Total Products</dt>
-                <dd class="text-3xl font-semibold text-gray-900">{{ $stats['total_products'] }}</dd>
+                <dd class="text-3xl font-semibold text-gray-900">{{ $this->stats['total_products'] }}</dd>
             </div>
         </div>
 
@@ -43,7 +60,7 @@ new #[Layout('layouts.app')] class extends Component {
             </div>
             <div class="ml-5">
                 <dt class="text-sm font-medium text-gray-500">Total Categories</dt>
-                <dd class="text-3xl font-semibold text-gray-900">{{ $stats['total_categories'] }}</dd>
+                <dd class="text-3xl font-semibold text-gray-900">{{ $this->stats['total_categories'] }}</dd>
             </div>
         </div>
 
@@ -54,7 +71,7 @@ new #[Layout('layouts.app')] class extends Component {
             </div>
             <div class="ml-5">
                 <dt class="text-sm font-medium text-gray-500">Total Stock Items</dt>
-                <dd class="text-3xl font-semibold text-gray-900">{{ $stats['total_stock'] }}</dd>
+                <dd class="text-3xl font-semibold text-gray-900">{{ $this->stats['total_stock'] }}</dd>
             </div>
         </div>
 
@@ -65,7 +82,7 @@ new #[Layout('layouts.app')] class extends Component {
             </div>
             <div class="ml-5">
                 <dt class="text-sm font-medium text-gray-500">Low Stock Alerts</dt>
-                <dd class="text-3xl font-semibold text-red-600">{{ $stats['low_stock_count'] }}</dd>
+                <dd class="text-3xl font-semibold text-red-600">{{ $this->stats['low_stock_count'] }}</dd>
             </div>
         </div>
     </div>
@@ -85,7 +102,7 @@ new #[Layout('layouts.app')] class extends Component {
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
-                @forelse ($lowStockProducts as $product)
+                @forelse ($this->lowStockProducts as $product)
                     <tr wire:key="low-stock-product-{{ $product->id }}">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $product->name }}</div>

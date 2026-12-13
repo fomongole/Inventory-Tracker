@@ -2,10 +2,14 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Computed;
 use Livewire\WithPagination;
 use App\Services\ProductService;
 use App\Services\CategoryService;
 use App\Models\Product;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -229,22 +233,37 @@ new #[Layout('layouts.app')] class extends Component {
         $this->resetPage();
     }
 
-    public function render(ProductService $service, CategoryService $categoryService)
+    #[Computed]
+    public function categories(): Collection
     {
-        $categories = $categoryService->getAllWithPaths();
+        return app(CategoryService::class)->getAllWithPaths();
+    }
+
+    #[Computed]
+    public function products(): LengthAwarePaginator
+    {
+        $categoryService = app(CategoryService::class);
+        $productService = app(ProductService::class);
         $products = $this->viewMode === 'archive'
-            ? $service->getArchivedPaginated($this->search)
-            : $service->getPaginated($this->search, $this->filterCategory);
+            ? $productService->getArchivedPaginated($this->search)
+            : $productService->getPaginated($this->search, $this->filterCategory);
 
-        $categoryService->setProductCategoryRelations($products, $categories);
+        $categoryService->setProductCategoryRelations($products, $this->categories);
 
-        return $this->view([
-            'products' => $products,
-            'archivedProductCount' => $this->viewMode === 'archive'
-                ? $service->getArchivedCount()
-                : 0,
-            'categories' => $categories,
-        ]);
+        return $products;
+    }
+
+    #[Computed]
+    public function archivedProductCount(): int
+    {
+        return $this->viewMode === 'archive'
+            ? app(ProductService::class)->getArchivedCount()
+            : 0;
+    }
+
+    public function render(): View
+    {
+        return $this->view();
     }
 };
 ?>
@@ -257,7 +276,7 @@ new #[Layout('layouts.app')] class extends Component {
             <button wire:click="openModal" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium w-full sm:w-auto">
                 Add Product
             </button>
-        @elseif($archivedProductCount > 1)
+        @elseif($this->archivedProductCount > 1)
             <button wire:click="confirmRestoreAll" class="bg-green-700 text-white px-4 py-2 rounded-md hover:bg-green-800 text-sm font-medium w-full sm:w-auto">
                 Restore All
             </button>
@@ -295,7 +314,7 @@ new #[Layout('layouts.app')] class extends Component {
                 <x-searchable-select
                     model="filterCategory"
                     :live="true"
-                    :options="$categories->map(fn ($category) => ['value' => $category->id, 'label' => $category->full_path])"
+                    :options="$this->categories->map(fn ($category) => ['value' => $category->id, 'label' => $category->full_path])"
                     placeholder="All Categories"
                     empty-label="All Categories"
                 />
@@ -316,7 +335,7 @@ new #[Layout('layouts.app')] class extends Component {
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
-                @forelse ($products as $product)
+                @forelse ($this->products as $product)
                     <tr wire:key="product-{{ $product->id }}">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $product->name }}</div>
@@ -359,7 +378,7 @@ new #[Layout('layouts.app')] class extends Component {
             </tbody>
         </table>
         <div class="px-6 py-4 border-t border-gray-200">
-            {{ $products->links() }}
+            {{ $this->products->links() }}
         </div>
     </div>
 
@@ -388,7 +407,7 @@ new #[Layout('layouts.app')] class extends Component {
                         <x-searchable-select
                             class="mt-1"
                             model="category_id"
-                            :options="$categories->map(fn ($category) => ['value' => $category->id, 'label' => $category->full_path])"
+                            :options="$this->categories->map(fn ($category) => ['value' => $category->id, 'label' => $category->full_path])"
                             placeholder="Select Category..."
                         />
                         @error('category_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror

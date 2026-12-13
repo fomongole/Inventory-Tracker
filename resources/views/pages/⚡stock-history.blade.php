@@ -2,8 +2,11 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Computed;
 use Livewire\WithPagination;
 use App\Services\StockMovementService;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\View\View;
 
 new #[Layout('layouts.app')] class extends Component {
     use WithPagination;
@@ -14,11 +17,15 @@ new #[Layout('layouts.app')] class extends Component {
     public function updatedSearch() { $this->resetPage(); }
     public function updatedFilterType() { $this->resetPage(); }
 
-    public function render(StockMovementService $service)
+    #[Computed]
+    public function movements(): LengthAwarePaginator
     {
-        return $this->view([
-            'movements' => $service->getHistory($this->search, $this->filterType),
-        ]);
+        return app(StockMovementService::class)->getHistory($this->search, $this->filterType);
+    }
+
+    public function render(): View
+    {
+        return $this->view();
     }
 };
 ?>
@@ -54,7 +61,7 @@ new #[Layout('layouts.app')] class extends Component {
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
-                @forelse ($movements as $movement)
+                @forelse ($this->movements as $movement)
                     <tr>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                             {{ $movement->created_at->format('M d, Y h:i A') }}
@@ -88,7 +95,7 @@ new #[Layout('layouts.app')] class extends Component {
             </tbody>
         </table>
         <div class="px-6 py-4 border-t border-gray-200">
-            {{ $movements->links() }}
+            {{ $this->movements->links() }}
         </div>
     </div>
 </div>
