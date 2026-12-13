@@ -110,6 +110,25 @@ describe('Category Management', function () {
             ->toThrow(QueryException::class);
     });
 
+    it('does not report success when a category edit has no changes', function () {
+        $category = Category::create([
+            'name' => 'Office',
+            'description' => 'Office supplies',
+        ]);
+
+        Livewire::test('pages::⚡manage-categories')
+            ->call('edit', $category->id)
+            ->call('save')
+            ->assertSet('showModal', true)
+            ->assertDontSee('Category updated successfully.')
+            ->set('name', 'Office Supplies')
+            ->call('save')
+            ->assertSee('Category updated successfully.')
+            ->assertSet('showModal', false);
+
+        expect($category->fresh()->name)->toBe('Office Supplies');
+    });
+
     it('prevents assigning a category to itself or one of its descendants', function () {
         $category = Category::create(['name' => 'Electronics']);
         $child = $category->children()->create(['name' => 'Computers']);
@@ -251,6 +270,31 @@ describe('Product Management', function () {
             ->assertSee('This SKU is already in use by an active or recycled product.');
 
         expect(Product::withTrashed()->count())->toBe(1);
+    });
+
+    it('does not report success when a product edit has no changes', function () {
+        $product = Product::create([
+            'category_id' => Category::create(['name' => 'Unchanged Product'])->id,
+            'name' => 'Original Product',
+            'sku' => 'UNCHANGED-1',
+            'cost_price' => 10,
+            'selling_price' => 20,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+
+        Livewire::test('pages::⚡manage-products')
+            ->call('edit', $product->id)
+            ->set('cost_price', '10')
+            ->call('save')
+            ->assertSet('showModal', true)
+            ->assertDontSee('Product updated successfully.')
+            ->set('name', 'Updated Product')
+            ->call('save')
+            ->assertSee('Product updated successfully.')
+            ->assertSet('showModal', false);
+
+        expect($product->fresh()->name)->toBe('Updated Product');
     });
 
     it('requires money values to have at most two decimal places', function () {

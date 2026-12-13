@@ -119,6 +119,11 @@ new #[Layout('layouts.app')] class extends Component {
 
         if ($this->editingProductId) {
             $product = Product::findOrFail($this->editingProductId);
+
+            if ($this->productIsUnchanged($product, $data)) {
+                return;
+            }
+
             $service->update($product, $data);
             session()->flash('message', 'Product updated successfully.');
         } else {
@@ -128,6 +133,26 @@ new #[Layout('layouts.app')] class extends Component {
 
         $this->showModal = false;
         $this->reset(['name', 'sku', 'category_id', 'description', 'cost_price', 'selling_price', 'low_stock_threshold', 'editingProductId']);
+    }
+
+    private function productIsUnchanged(Product $product, array $data): bool
+    {
+        return $product->name === $data['name']
+            && $product->sku === $data['sku']
+            && (string) $product->category_id === (string) $data['category_id']
+            && ($product->description ?? '') === ($data['description'] ?? '')
+            && $this->normalizeMoney($product->cost_price) === $this->normalizeMoney($data['cost_price'])
+            && $this->normalizeMoney($product->selling_price) === $this->normalizeMoney($data['selling_price'])
+            && (int) $product->low_stock_threshold === (int) $data['low_stock_threshold'];
+    }
+
+    private function normalizeMoney(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return number_format((float) $value, 2, '.', '');
     }
 
     public function confirmDelete(int $id): void
@@ -394,7 +419,14 @@ new #[Layout('layouts.app')] class extends Component {
 
                     <div class="flex justify-end space-x-3 mt-6">
                         <button type="button" wire:click="$set('showModal', false)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
-                        <button type="submit" class="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Save</button>
+                        <button
+                            type="submit"
+                            @if($editingProductId)
+                                disabled
+                                x-bind:disabled="! $wire.$dirty(['name', 'sku', 'category_id', 'description', 'cost_price', 'selling_price', 'low_stock_threshold'])"
+                            @endif
+                            class="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >Save</button>
                     </div>
                 </form>
             </div>

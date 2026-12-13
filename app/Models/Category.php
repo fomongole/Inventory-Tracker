@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,19 +29,23 @@ class Category extends Model
         return $this->hasMany(Product::class);
     }
 
-    public function getFullPathAttribute(): string
+    protected function fullPath(): Attribute
     {
-        $names = [];
-        $visited = [];
-        $category = $this;
+        return Attribute::make(
+            get: function (): string {
+                $names = [];
+                $visited = [];
+                $category = $this;
 
-        while ($category !== null && ! isset($visited[$category->getKey()])) {
-            $visited[$category->getKey()] = true;
-            $names[] = $category->name;
-            $category = $category->parent;
-        }
+                while ($category !== null && ! isset($visited[$category->getKey()])) {
+                    $visited[$category->getKey()] = true;
+                    $names[] = $category->name;
+                    $category = $category->parent;
+                }
 
-        return implode(' › ', array_reverse($names));
+                return implode(' › ', array_reverse($names));
+            },
+        );
     }
 
     public function descendantIds(): array

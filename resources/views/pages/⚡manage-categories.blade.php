@@ -82,11 +82,17 @@ new #[Layout('layouts.app')] class extends Component {
 
         if ($this->editingCategoryId) {
             $category = Category::findOrFail($this->editingCategoryId);
-            $service->update($category, [
+            $data = [
                 'name' => $this->name,
                 'description' => $this->description,
                 'parent_id' => $this->parent_id,
-            ]);
+            ];
+
+            if ($this->categoryIsUnchanged($category, $data)) {
+                return;
+            }
+
+            $service->update($category, $data);
             session()->flash('message', 'Category updated successfully.');
         } else {
             $service->create([
@@ -99,6 +105,13 @@ new #[Layout('layouts.app')] class extends Component {
 
         $this->showModal = false;
         $this->reset(['name', 'description', 'parent_id', 'editingCategoryId']);
+    }
+
+    private function categoryIsUnchanged(Category $category, array $data): bool
+    {
+        return $category->name === $data['name']
+            && ($category->description ?? '') === ($data['description'] ?? '')
+            && (string) ($category->parent_id ?? '') === (string) ($data['parent_id'] ?? '');
     }
 
     public function confirmDelete(int $id): void
@@ -221,7 +234,14 @@ new #[Layout('layouts.app')] class extends Component {
                     </div>
                     <div class="flex justify-end space-x-3 mt-6">
                         <button type="button" wire:click="$set('showModal', false)" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">Cancel</button>
-                        <button type="submit" class="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Save</button>
+                        <button
+                            type="submit"
+                            @if($editingCategoryId)
+                                disabled
+                                x-bind:disabled="! $wire.$dirty(['name', 'description', 'parent_id'])"
+                            @endif
+                            class="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >Save</button>
                     </div>
                 </form>
             </div>
