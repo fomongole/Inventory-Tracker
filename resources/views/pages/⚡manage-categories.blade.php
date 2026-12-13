@@ -5,6 +5,7 @@ use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 use App\Services\CategoryService;
 use App\Models\Category;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -23,17 +24,6 @@ new #[Layout('layouts.app')] class extends Component {
 
     protected function rules(): array
     {
-        $unavailableParentIds = [];
-
-        if ($this->editingCategoryId) {
-            $service = app(CategoryService::class);
-            $categories = $service->getAllWithPaths();
-            $unavailableParentIds = [
-                $this->editingCategoryId,
-                ...$service->getDescendantIdsFromMap($categories, $this->editingCategoryId),
-            ];
-        }
-
         return [
             'name' => [
                 'required',
@@ -50,8 +40,26 @@ new #[Layout('layouts.app')] class extends Component {
             'parent_id' => [
                 'nullable',
                 'exists:categories,id',
-                Rule::notIn($unavailableParentIds),
+                Rule::notIn($this->unavailableParentIds()),
             ],
+        ];
+    }
+
+    // IDs that cannot be chosen as the parent while editing:
+    // the category itself plus all of its descendants (picking one would create a loop).
+    // Pass an already-loaded $categories collection to avoid an extra query.
+    private function unavailableParentIds(?Collection $categories = null): array
+    {
+        if (! $this->editingCategoryId) {
+            return [];
+        }
+
+        $service = app(CategoryService::class);
+        $categories ??= $service->getAllWithPaths();
+
+        return [
+            $this->editingCategoryId,
+            ...$service->getDescendantIdsFromMap($categories, $this->editingCategoryId),
         ];
     }
 
@@ -136,16 +144,10 @@ new #[Layout('layouts.app')] class extends Component {
     {
         $categories = $service->getAllWithPaths();
         $categoryBeingDeleted = $categories->get($this->confirmingDeletionId);
-        $unavailableParentIds = $this->editingCategoryId
-            ? [
-                $this->editingCategoryId,
-                ...$service->getDescendantIdsFromMap($categories, $this->editingCategoryId),
-            ]
-            : [];
 
         return $this->view([
             'categories' => $service->getPaginated($categories),
-            'parentCategories' => $categories->except($unavailableParentIds),
+            'parentCategories' => $categories->except($this->unavailableParentIds($categories)),
             'categoryBeingDeleted' => $categoryBeingDeleted,
             'categoryBeingDeletedDescendantCount' => $categoryBeingDeleted
                 ? count($service->getDescendantIdsFromMap($categories, $categoryBeingDeleted->getKey()))
